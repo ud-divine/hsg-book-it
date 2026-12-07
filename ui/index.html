@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>HSG Library Bookings</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell topbar">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">▤</span>
+        <span>HSG Library</span>
+      </a>
+      <span id="mode-pill" class="pill">Connecting…</span>
+    </div>
+  </header>
+
+  <main class="shell">
+    <div class="page-heading">
+      <div>
+        <h1>My library bookings</h1>
+        <p>Set your study hours and preferred seats.</p>
+      </div>
+      <button id="sign-in" type="button" class="button secondary">Open Book it <span aria-hidden="true">↗</span></button>
+    </div>
+
+    <div id="feedback" class="feedback" role="status" hidden></div>
+
+    <div class="layout">
+      <form id="preferences" class="card preferences">
+        <div class="card-heading profile-heading">
+          <div>
+            <h2>Preferences</h2>
+            <p>Upcoming searches use the selected profile.</p>
+          </div>
+          <div class="profile-actions">
+            <label for="profile" class="visually-hidden">Active profile</label>
+            <select id="profile" aria-label="Active profile" disabled></select>
+            <button id="add-profile" type="button" class="button secondary" disabled>New profile</button>
+          </div>
+        </div>
+
+        <div class="panels">
+          <section class="form-section" aria-labelledby="profile-title">
+            <h3 id="profile-title">Profile and seats</h3>
+            <div class="form-grid">
+              <label class="field">
+                <span>Profile name</span>
+                <input id="profile-name" type="text" maxlength="60" placeholder="e.g. Exam week" required>
+              </label>
+              <label class="field">
+                <span>Minimum booking length (minutes)</span>
+                <input id="min-minutes" type="number" min="15" max="480" step="1" required>
+              </label>
+            </div>
+            <label class="field">
+              <span>Preferred seats</span>
+              <textarea id="seats" rows="3" placeholder="One seat ID, ID range, or furniture type per line" aria-describedby="seats-hint"></textarea>
+              <small id="seats-hint">List your preferences in order. Enter a seat ID, an inclusive range such as 171-EG-A09 to 198-EG-A09, or an exact furniture type such as Grey wooden table.</small>
+            </label>
+            <label class="field">
+              <span>Excluded furniture types</span>
+              <textarea id="excluded-types" rows="2" placeholder="One furniture type per line" aria-describedby="excluded-types-hint"></textarea>
+              <small id="excluded-types-hint">The assistant skips these types even when other seats are allowed.</small>
+            </label>
+            <label class="check-row"><input id="fallback" type="checkbox"> Allow another seat when my preferences are unavailable</label>
+          </section>
+
+          <section class="form-section" aria-labelledby="week-title">
+            <div class="section-heading">
+              <h3 id="week-title">Weekly schedule</h3>
+              <p>Add separate slots around your classes with <strong>+ Slot</strong>. Daily limit: 3 bookings and 8 hours.</p>
+            </div>
+            <div id="weekly"></div>
+          </section>
+
+          <section class="form-section" aria-labelledby="overrides-title">
+            <div class="section-heading">
+              <h3 id="overrides-title">Date overrides</h3>
+              <p>Add one-off slots here. They replace the weekly schedule for that date.</p>
+            </div>
+            <div class="date-controls">
+              <label class="field">
+                <span>Date</span>
+                <input id="override-date" type="date">
+              </label>
+              <button id="add-override" type="button" class="button secondary">Add date</button>
+            </div>
+            <div id="overrides"></div>
+          </section>
+
+          <section class="form-section" aria-labelledby="automation-title">
+            <h3 id="automation-title">Search and booking</h3>
+            <div class="form-grid">
+              <label class="field">
+                <span>Mode</span>
+                <select id="mode">
+                  <option value="demo">Demo</option>
+                  <option value="hsg">HSG Book it</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Expected release time</span>
+                <input id="release-time" type="time" required>
+                <small>Zurich time.</small>
+              </label>
+            </div>
+            <p id="hsg-mode-hint" class="notice" hidden>Keep this assistant and Chrome open with your HSG account signed in. Calendar and phone notifications use the confirmed booking.</p>
+            <label class="check-row"><input id="auto" type="checkbox"> <span id="auto-label">Run the demo automatically</span></label>
+            <div id="auto-booking-controls" hidden>
+              <label class="check-row"><input id="auto-submit" type="checkbox" aria-describedby="auto-submit-hint"> Search and book matching seats automatically</label>
+              <p id="auto-submit-hint" class="muted">Review the <a href="https://www.unisg.ch/en/university/library/search-and-use/borrowing-user-account/regulations-for-use/" target="_blank" rel="noreferrer">HSG library regulations</a> and the Library Terms of Use in Book it. By saving this option, you authorize the extension to accept those terms and submit matching bookings for this profile in your signed-in HSG account.</p>
+            </div>
+          </section>
+        </div>
+
+        <div class="card-footer">
+          <button id="remove-profile" type="button" class="button quiet">Remove profile</button>
+          <div class="save-actions">
+            <span id="dirty" class="muted" hidden>Unsaved changes</span>
+            <button id="save" type="submit" class="button primary" disabled>Save preferences</button>
+          </div>
+        </div>
+      </form>
+
+      <aside class="sidebar" aria-label="Bookings and activity">
+        <section class="card status-card" aria-labelledby="status-title">
+          <div class="status-heading">
+            <h2 id="status-title">Search status</h2>
+            <span id="connection-pill" class="pill neutral">Waiting</span>
+          </div>
+          <p id="status-message" class="status-message" aria-live="polite">Loading the assistant…</p>
+          <p id="next-scan" class="muted" hidden></p>
+          <button id="scan" type="button" class="button primary" disabled>Search now</button>
+          <div id="prepared" class="prepared" hidden>
+            <h3 id="prepared-title">Booking ready to review</h3>
+            <p id="prepared-seat"></p>
+            <p id="prepared-time" class="muted"></p>
+            <p class="muted prepared-instructions" id="prepared-instructions"></p>
+            <div class="prepared-actions">
+              <button id="prefill-booking" type="button" class="button quiet">Add a confirmed booking manually</button>
+              <button id="clear-prepared" type="button" class="button quiet">Dismiss</button>
+            </div>
+          </div>
+          <ul id="candidates" class="records candidates" hidden></ul>
+        </section>
+        <section class="card pairing-card" aria-labelledby="pairing-title" id="pairing-card" hidden>
+          <h2 id="pairing-title">Chrome extension</h2>
+          <ol class="pairing-instructions">
+            <li>Open <code>chrome://extensions/</code> in Chrome and turn on <strong>Developer mode</strong>.</li>
+            <li>Choose <strong>Load unpacked</strong> and select the <code>extension</code> folder supplied with this app.</li>
+            <li>Click <strong>Pair Chrome</strong> below.</li>
+          </ol>
+          <p class="muted pairing-note">Sign in to Book it in Chrome and choose <strong>English</strong> from its <strong>Language</strong> menu.</p>
+          <button id="pair-chrome" class="button primary" type="button" disabled>Pair Chrome</button>
+          <p id="pair-chrome-status" class="muted" role="status" hidden></p>
+          <label for="bridge-code" class="field-label">Pairing code</label>
+          <div class="pairing-code">
+            <input id="bridge-code" type="text" readonly spellcheck="false" autocomplete="off" placeholder="Waiting for code" aria-describedby="bridge-feedback">
+            <button id="copy-bridge" type="button" class="button secondary" disabled>Copy</button>
+          </div>
+          <p id="bridge-feedback" class="muted" role="status" hidden></p>
+        </section>
+        <section class="card bookings-card" aria-labelledby="bookings-title">
+          <div class="status-heading">
+            <h2 id="bookings-title">Bookings</h2>
+            <span id="booking-count" class="pill neutral">0</span>
+          </div>
+          <p id="bookings-empty" class="muted">No bookings recorded.</p>
+          <ul id="bookings" class="records"></ul>
+        </section>
+        <details class="card record-card" id="record-card" hidden>
+          <summary class="record-summary">Add a booking manually</summary>
+          <p class="muted record-intro">Use this form for a confirmed Book it reservation that is missing from the list.</p>
+          <form id="record-form" class="record-form">
+            <label class="field">
+              <span>Date</span>
+              <input id="record-date" type="date" required>
+            </label>
+            <div class="form-grid">
+              <label class="field">
+                <span>Start</span>
+                <input id="record-start" type="time" required>
+              </label>
+              <label class="field">
+                <span>End</span>
+                <input id="record-end" type="time" required>
+              </label>
+            </div>
+            <label class="field">
+              <span>Seat</span>
+              <input id="record-seat" type="text" required maxlength="100">
+            </label>
+            <label class="field">
+              <span>Booking reference (optional)</span>
+              <input id="record-id" type="text" maxlength="100">
+            </label>
+            <button id="record-submit" class="button secondary" type="submit">Save booking</button>
+            <p id="record-feedback" class="muted" role="status" hidden></p>
+          </form>
+        </details>
+        <section class="card activity-card" aria-labelledby="activity-title">
+          <h2 id="activity-title">Recent activity</h2>
+          <p id="events-empty" class="muted">No recent activity.</p>
+          <ul id="events" class="records activity"></ul>
+        </section>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>

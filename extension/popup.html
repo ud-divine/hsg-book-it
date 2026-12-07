@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>HSG Book it Assistant</title>
+  <link rel="stylesheet" href="popup.css">
+  <script src="popup.js" defer></script>
+</head>
+<body>
+  <main>
+    <h1>Book it Assistant</h1>
+    <p id="status" role="status">Checking the connection…</p>
+    <div class="actions">
+      <button id="open" type="button">Open Book it</button>
+      <button id="check" type="button" hidden>Check now</button>
+    </div>
+    <details id="pairing">
+      <summary>Pair with the local assistant</summary>
+      <form id="pair">
+        <label for="code">Pairing code</label>
+        <input id="code" name="code" type="password" required autocomplete="off" spellcheck="false" maxlength="128">
+        <button type="submit">Pair</button>
+      </form>
+    </details>
+    <p id="feedback" role="status" hidden></p>
+    <footer><a href="http://localhost:47229/" target="_blank" rel="noreferrer">Local assistant</a></footer>
+  </main>
+</body>
+</html>

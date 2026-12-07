@@ -1,0 +1,25 @@
+(() => {
+  'use strict';
+  const assistants = ['http://localhost:47229', 'http://127.0.0.1:47229'];
+  if (!assistants.includes(location.origin) || !['/', '/index.html'].includes(location.pathname)) return;
+  chrome.runtime.sendMessage({ kind: 'status-local' }).then(response => {
+    if (response?.ok) {
+      document.documentElement.dataset.bookItExtension = 'ready';
+      document.documentElement.dataset.bookItExtensionVersion = chrome.runtime.getManifest().version;
+    }
+  }).catch(() => {});
+  document.addEventListener('hsg-book-it-pair', async event => {
+    const requestId = event.detail?.requestId;
+    const token = document.getElementById('bridge-code')?.value;
+    if (typeof requestId !== 'string' || !token) return;
+    let response;
+    try {
+      response = await chrome.runtime.sendMessage({ kind: 'pair-local', token });
+    } catch {
+      response = { ok: false, message: 'Reload the extension in Chrome and refresh this tab.' };
+    }
+    document.dispatchEvent(new CustomEvent('hsg-book-it-pair-result', {
+      detail: { requestId, ok: response?.ok === true, message: response?.message },
+    }));
+  });
+})();

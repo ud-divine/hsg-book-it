@@ -1,0 +1,47 @@
+{
+  "manifest_version": 3,
+  "name": "HSG Book it Assistant",
+  "description": "Finds and books study spaces using your saved preferences.",
+  "version": "0.3.11",
+  "minimum_chrome_version": "120",
+  "permissions": [
+    "storage",
+    "alarms",
+    "notifications"
+  ],
+  "host_permissions": [
+    "https://businessplatform.unisg.ch/*",
+    "http://127.0.0.1:47229/*",
+    "http://localhost:47229/*"
+  ],
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": "book.png"
+  },
+  "icons": {
+    "128": "book.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://businessplatform.unisg.ch/csp*"
+      ],
+      "js": [
+        "seat-preferences.js",
+        "portal.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["http://127.0.0.1:47229/*", "http://localhost:47229/*"],
+      "js": ["pair-local.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'; connect-src http://127.0.0.1:47229"
+  }
+}

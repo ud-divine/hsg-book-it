@@ -1,0 +1,55 @@
+# Assistant Book it HSG
+
+Cette version Windows utilise une extension Chrome locale pour chercher et réserver une place à la bibliothèque A09 selon tes préférences. L’interface et l’extension sont en anglais. Le mode **Search and book matching seats automatically** permet à l’extension d’envoyer les réservations pour ton profil après ton autorisation initiale. L’assistant attend le statut **Confirmed** dans Book it avant d’ajouter la réservation et de déclencher les intégrations configurées.
+
+## Ouvrir l’application
+
+1. Extrais l’archive dans un dossier sur ton ordinateur.
+2. Double-clique sur `Ouvrir-assistant.cmd`. Si le lanceur demande Node.js, installe la version 24 LTS. [Télécharger Node.js](https://nodejs.org/)
+3. Le lanceur démarre le serveur local et ouvre `http://localhost:47229/`. Si le navigateur ne s’ouvre pas, saisis cette adresse dans Chrome. Garde la fenêtre de commande ouverte pendant l’usage. Si Chrome affiche un refus de connexion, lis le diagnostic dans la fenêtre du lanceur.
+
+Le dossier `data` contient les profils, le journal et le code de connexion Chrome. Il est créé à côté du lanceur. Chaque profil possède son planning et son journal. L’extension utilise le compte HSG connecté dans son profil Chrome. Si tu partages Chrome avec quelqu’un, vérifie le compte HSG connecté avant d’activer la réservation automatique. Garde le dossier de données et le code de connexion sur ton ordinateur.
+
+Si tu mets à jour une version précédente, ferme sa fenêtre noire et copie ses dossiers de données `data` et, s’il existe, son fichier `integrations.env` dans le nouveau dossier extrait. Dans Chrome, désactive l’ancienne extension et charge le dossier `extension` de cette version.
+
+## Connecter Chrome à Book it
+
+1. Dans l’application, choisis **HSG Book it** et clique sur **Save preferences**.
+2. Dans Chrome, ouvre `chrome://extensions/`. Active **Mode développeur**, clique **Charger l’extension non empaquetée** et sélectionne le dossier `extension` de l’archive extraite.
+3. Reviens dans l’onglet de l’assistant et clique sur **Pair Chrome**. Après une mise à jour de l’extension, clique sur **Recharger** dans `chrome://extensions/`, puis actualise cet onglet pour afficher le bouton.
+4. Clique sur **Open Book it** dans l’extension. Connecte-toi avec ton compte HSG et valide la double authentification sur l’écran Microsoft. Dans Book it, utilise **Language → English**. Reconnecte-toi dans Chrome si Book it le demande.
+5. Configure tes créneaux. Dans **Preferred seats**, saisis des types, des identifiants ou des plages d’identifiants Book it, un par ligne et dans l’ordre voulu. Dans **Excluded furniture types**, indique les types à exclure même quand le choix de secours est autorisé. Si Book it te demande de choisir le type, le bâtiment ou la vue, sélectionne **Reserve a Study Space**, **A 09 Bibliothek/Audimax** et **Card**, puis relance la recherche.
+
+## Réserver automatiquement
+
+- **Activation.** Lis les conditions **Library Terms of Use** dans Book it, puis coche **Search and book matching seats automatically** dans l’assistant et clique sur **Save preferences**. Cette option autorise l’extension, pour le profil sélectionné, à accepter les conditions affichées et à cliquer sur **Submit reservation** pour un créneau correspondant. Tu peux la désactiver dans les préférences.
+- **Recherche.** **Find and book now** lance une recherche et réserve un créneau correspondant. La réservation automatique lance aussi les recherches en arrière-plan dès que Chrome se connecte. **Search on a schedule even when automatic booking is off** sert à planifier des recherches avec validation manuelle. La recherche utilise le profil actif, ses exceptions et son ordre de préférence. Les horaires Book it sont essayés par quarts d’heure à l’intérieur de tes plages. L’assistant vérifie le plafond de trois créneaux et huit heures sur les réservations déjà dans le journal. Book it contrôle le quota réel du compte.
+- **Plusieurs plages le même jour.** Dans **Weekly schedule**, clique sur **+ Slot** pour ajouter les plages du jour. Par exemple, **08:00–10:00**, **12:00–16:00** et **18:00–20:00** comptent trois réservations et huit heures. Pour un changement ponctuel, utilise **Date overrides**. En mode automatique planifié, après une confirmation l’assistant cherche les autres plages du jour en conservant les pauses.
+- **Mise en ligne.** La HSG annonce six jours de réservation à l’avance. L’heure est réglable et vaut minuit par défaut. Une recherche planifiée se lance à l’ouverture prévue, puis l’assistant réessaie normalement toutes les quinze minutes. Après une confirmation automatique, il peut chercher une autre plage du même jour après une minute. Garde Chrome et l’application ouverts et le PC éveillé. Une proposition prête suspend les recherches jusqu’à sa validation ou son abandon.
+- **Confirmation.** L’extension vérifie le statut **Confirmed**, la date, les heures et la place dans l’onglet qu’elle a ouvert. Une fois vérifiés, l’événement `.ics` et les intégrations configurées sont déclenchés. Si le résultat de l’envoi reste incertain, vérifie **My Requests** avant de relancer. L’assistant garde la même demande en attente pour éviter un nouvel envoi.
+- **Validation manuelle.** Avec l’option de réservation automatique désactivée, tu peux toujours préparer une place et la valider dans Book it. Le formulaire **Add a booking manually** sert à enregistrer une réservation confirmée qui manque au journal.
+
+Les champs, la sélection et le récapitulatif ont été vérifiés dans le portail connecté lors de la version précédente. L’envoi automatique et la lecture de la confirmation ont été testés localement avec des écrans simulés. [Règles Book it](https://www.unisg.ch/en/university/library/visiting-and-studying/study-spaces/book-it/) · [Horaires HSG](https://www.unisg.ch/en/university/library/visiting-and-studying/opening-hours-and-directions/)
+
+## Essayer avec des places fictives
+
+1. Laisse le mode **Demo** et lance une recherche. Le premier profil a des créneaux d’exemple en semaine et préfère les places fictives `D-01` et `D-02`.
+2. Modifie les créneaux, l’ordre des places ou la durée minimale selon tes préférences, puis enregistre le profil. Une exception par date remplace les horaires de cette journée. Une exception sans créneau permet de sauter la journée.
+3. La recherche manuelle simule les possibilités du jour jusqu’à J+6. L’option automatique simule la réservation pour la date à J+6 une fois par jour à l’heure choisie, tant que l’application tourne. Le fuseau est Europe/Zurich. Minuit est une valeur de départ ajustable.
+
+Les résultats fictifs restent dans le journal local. Les règles de simulation suivent les horaires habituels que tu as donnés, trois créneaux au plus et huit heures au plus par jour. Book it affiche les disponibilités réelles et les exceptions d’ouverture. [Règles Book it](https://www.unisg.ch/en/university/library/visiting-and-studying/study-spaces/book-it/) · [Horaires HSG](https://www.unisg.ch/en/university/library/visiting-and-studying/opening-hours-and-directions/)
+
+## Ajouter manuellement une réservation ou exporter le calendrier
+
+Une fois la réservation confirmée dans Book it, reporte sa date, ses heures et sa place dans l’application si nécessaire. Tu peux télécharger son fichier `.ics` depuis le journal et l’ouvrir sur un appareil Apple pour l’ajouter à Calendrier.
+
+Sur place, scanne le QR code du bureau dans les 15 minutes qui suivent le début du créneau. [Instructions de la bibliothèque](https://www.unisg.ch/en/university/library/visiting-and-studying/study-spaces/book-it/)
+
+## Activer la notification et l’ajout automatique à Calendrier
+
+Les deux services sont facultatifs et se configurent séparément. Copie `integrations.exemple.env` sous le nom `integrations.env`, ouvre-le dans le Bloc-notes, retire le signe `#` des variables à utiliser et renseigne leurs valeurs. Ce fichier contient des secrets, garde-le sur ton ordinateur. Relance l’application après toute modification.
+
+- **Notification iPhone.** Installe Pushover sur l’iPhone, crée ton compte et autorise les notifications. Sur le site Pushover, copie ta clé utilisateur dans `HSG_PUSHOVER_USER` et crée une application pour obtenir le jeton à placer dans `HSG_PUSHOVER_TOKEN`. Pushover reçoit la date, les horaires et le nom de la place. L’app iPhone est payante après la période d’essai. [Instructions Pushover](https://pushover.net/api) · [Tarifs](https://pushover.net/pricing)
+- **Calendrier Apple.** Crée un calendrier iCloud nommé par exemple `Bibliothèque HSG` et renseigne ce nom exact dans `HSG_ICLOUD_CALENDAR_NAME`. Renseigne l’adresse de ton compte Apple et un mot de passe spécifique à l’application généré pour cet usage dans `HSG_ICLOUD_EMAIL` et `HSG_ICLOUD_APP_PASSWORD`. Assure-toi que Calendriers iCloud est activé sur ton iPhone. L’application recherche un calendrier modifiable portant ce nom. En cas d’échec, le fichier `.ics` reste disponible. [Créer un mot de passe spécifique](https://support.apple.com/fr-fr/102654)
+
+Par défaut, les services envoient les réservations du premier profil. Pour utiliser un autre profil local, configure `HSG_DELIVERY_PROFILE_NAME` avec son nom exact et unique. En mode manuel, Pushover envoie aussi un message distinct lorsqu’un créneau est prêt à valider. L’ajout à Calendrier et l’avis de réservation sont déclenchés après la confirmation. L’état de la livraison apparaît dans le journal. Les intégrations externes ont été vérifiées avec des réponses simulées.
