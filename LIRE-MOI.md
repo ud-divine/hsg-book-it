@@ -20,6 +20,13 @@ Si tu mets à jour une version précédente, ferme sa fenêtre noire et copie se
 4. Clique sur **Open Book it** dans l’extension. Connecte-toi avec ton compte HSG et valide la double authentification sur l’écran Microsoft. Dans Book it, utilise **Language → English**. Reconnecte-toi dans Chrome si Book it le demande.
 5. Configure tes créneaux. Dans **Preferred seats**, saisis des types, des identifiants ou des plages d’identifiants Book it, un par ligne et dans l’ordre voulu. Dans **Excluded furniture types**, indique les types à exclure même quand le choix de secours est autorisé. Si Book it te demande de choisir le type, le bâtiment ou la vue, sélectionne **Reserve a Study Space**, **A 09 Bibliothek/Audimax** et **Card**, puis relance la recherche.
 
+### Si la connexion semble perdue sous Windows
+
+- Si l’extension ne trouve plus **l’assistant local**, vérifie que la fenêtre de `Ouvrir-assistant.cmd` est ouverte. Relance le lanceur si nécessaire. Ne change pas le code de connexion pour une simple interruption.
+- Si **Book it demande une connexion HSG**, clique sur **Open Book it** dans l’assistant ou l’extension. Termine la connexion dans cet onglet, dans le même profil Chrome. Le jumelage et la connexion HSG sont distincts. Attends que le formulaire de recherche en anglais soit utilisable.
+- Si l’extension indique que **le code de jumelage est refusé**, ouvre l’assistant local et utilise **Pair Chrome**. Après une mise à jour, redémarre le lanceur et recharge l’extension.
+- Si un envoi a peut-être eu lieu, vérifie **My Requests** avant toute nouvelle tentative. L’absence de confirmation locale ne prouve pas que la réservation a échoué.
+
 ## Réserver automatiquement
 
 - **Activation.** Lis les conditions **Library Terms of Use** dans Book it, puis coche **Search and book matching seats automatically** dans l’assistant et clique sur **Save preferences**. Cette option autorise l’extension, pour le profil sélectionné, à accepter les conditions affichées et à cliquer sur **Submit reservation** pour un créneau correspondant. Tu peux la désactiver dans les préférences.

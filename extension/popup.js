@@ -1,5 +1,6 @@
 const find = (id) => document.getElementById(id);
 const status = find('status');
+const bookingStatus = find('booking-status');
 const feedback = find('feedback');
 const checkButton = find('check');
 const form = find('pair');
@@ -8,10 +9,13 @@ const code = find('code');
 let firstRender = true;
 
 async function render() {
-  const { paired, view } = await chrome.storage.local.get(['paired', 'view']);
+  const { paired, view, connection } = await chrome.storage.local.get(['paired', 'view', 'connection']);
   checkButton.hidden = !paired;
   checkButton.disabled = ['preparing', 'submitting'].includes(view?.status);
-  status.textContent = paired && view?.message ? view.message : 'Paste the pairing code from the local assistant.';
+  status.textContent = paired ? connection?.message ?? 'No recent check from this extension.'
+    : 'Paste the pairing code from the local assistant.';
+  bookingStatus.hidden = !paired || !view?.message || ['idle', 'login'].includes(view.status);
+  bookingStatus.textContent = view?.message ?? '';
   if (firstRender) pairing.open = !paired;
   firstRender = false;
 }

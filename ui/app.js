@@ -259,7 +259,7 @@ function renderLiveStatus(status, live) {
     showFeedback("", false, $("bridge-feedback"));
   }
   $("copy-bridge").disabled = !code;
-  $("pair-chrome").disabled = !code || pairing || status.connected;
+  $("pair-chrome").disabled = !code || pairing || (status.connected && !status.extensionUpdateRequired);
   $("pairing-card").hidden = !live;
   $("record-card").hidden = !live;
 
@@ -268,7 +268,9 @@ function renderLiveStatus(status, live) {
   if (prepared) {
     const inProgress = prepared.phase === "automatic" || prepared.phase === "submitting";
     const instructions = {
-      automatic: ["Match found", "The extension will submit this booking in your Book it tab."],
+      automatic: ["Match found", status.portal === "ready"
+        ? "The extension will submit this booking in your Book it tab."
+        : "Open Book it to check the sign-in and booking status."],
       submitting: ["Booking in progress", "Leave the Book it tab open while the extension waits for confirmation."],
       check: ["Check the result in Book it", "Check My Requests before dismissing this slot or starting another search."],
       manual: ["Booking ready to review", "Accept the terms and submit in Book it. Leave the tab open for the assistant to read the confirmation."],
@@ -292,9 +294,17 @@ function renderDashboard() {
   mode.textContent = live ? "HSG Book it" : "Demo";
   mode.classList.toggle("attention", !live);
   const connection = $("connection-pill");
-  connection.textContent = live ? (status.connected ? "Extension connected" : "Pair extension")
+  connection.textContent = live ? (status.extensionUpdateRequired ? "Reload extension"
+    : status.connected ? "Extension connected" : "No recent extension contact")
     : (status.busy ? "Searching…" : "Demo");
   connection.classList.toggle("neutral", live ? !status.connected : !status.busy);
+  const portal = $("portal-status");
+  portal.hidden = !live;
+  const portalLabel = {
+    login: "Book it: sign-in required",
+    ready: "Book it: search ready",
+  }[status.portal] || "Book it: sign-in not yet checked";
+  if (portal.textContent !== portalLabel) portal.textContent = portalLabel;
   const message = status.message || (live
     ? "Pair the Chrome extension and sign in to your HSG account."
     : "Set your study hours to try a demo search.");
@@ -303,7 +313,8 @@ function renderDashboard() {
   $("next-scan").textContent = status.nextScan ? "Next search · " + timestampText(status.nextScan) : "";
   const autoSubmit = state.settings.profiles.find(item => item.id === state.settings.activeProfileId)?.autoSubmit;
   $("scan").textContent = live && autoSubmit ? "Find and book now" : "Search now";
-  $("scan").disabled = actionPending || status.busy || (live && (!status.connected || Boolean(status.prepared)));
+  $("scan").disabled = actionPending || status.busy || (live && (
+    !status.connected || status.extensionUpdateRequired || status.portal !== "ready" || Boolean(status.prepared)));
   $("record-submit").disabled = actionPending;
   renderLiveStatus(status, live);
 
@@ -576,17 +587,26 @@ $("clear-prepared").addEventListener("click", () => {
   runAction("/api/clear");
 });
 
-$("sign-in").addEventListener("click", async () => {
-  const portal = window.open("about:blank", "_blank");
-  if (portal) portal.opener = null;
-  try {
-    const result = await api("/api/sign-in", "POST", {});
-    if (portal) portal.location.replace(result.url);
-    else window.location.assign(result.url);
-  } catch (error) {
-    if (portal) portal.close();
-    showFeedback(error.message, true);
+$("sign-in").addEventListener("click", () => {
+  const button = $("sign-in");
+  const feedback = $("open-book-it-status");
+  button.disabled = true;
+  showFeedback("Opening Book it in Chrome…", false, feedback);
+  const requestId = crypto.randomUUID();
+  function finish(ok, message) {
+    clearTimeout(timer);
+    document.removeEventListener("hsg-book-it-open-result", onResult);
+    button.disabled = false;
+    showFeedback(ok ? "" : message, !ok, feedback);
+    if (ok) refresh();
   }
+  function onResult(event) {
+    if (event.detail?.requestId !== requestId) return;
+    finish(event.detail.ok === true, event.detail.message || "Chrome could not open Book it.");
+  }
+  const timer = setTimeout(() => finish(false, "Reload the HSG Book it extension in Chrome, then refresh this tab."), 10_000);
+  document.addEventListener("hsg-book-it-open-result", onResult);
+  document.dispatchEvent(new CustomEvent("hsg-book-it-open", { detail: { requestId } }));
 });
 
 $("record-form").addEventListener("submit", async (event) => {

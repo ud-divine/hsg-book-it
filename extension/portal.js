@@ -631,8 +631,14 @@
   }
 
   function searchReady() {
+    const form = route() === searchPage && locateSearch();
+    if (!form && (shown(document, 'input[type=password]').length
+        || labelNodes(document, /^(?:login|sign in|connectez-vous)$/i).length)) {
+      return { status: 'login' };
+    }
     checkSearchPage();
-    return { status: locateSearch() && !resultsLoading() ? 'ready' : 'loading' };
+    return { status: form && !searchInProgress && !navigationInProgress
+      && !selectionFooter() && !resultsLoading() ? 'ready' : 'loading' };
   }
 
   async function prepare(request) {

@@ -16,7 +16,6 @@ const DATA = resolve(process.env.HSG_DATA_DIR || join(ROOT, 'data'));
 const CALENDAR = join(DATA, 'calendrier');
 const STATE = join(DATA, 'assistant.json');
 const BRIDGE_KEY = join(DATA, 'chrome-bridge.key');
-const PORTAL = 'https://businessplatform.unisg.ch/csp?id=wsd_search';
 const days = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const dateFormat = new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'Europe/Zurich', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -201,7 +200,7 @@ function preparedPhase(prepared) {
 
 function claimSubmission(input) {
   const prepared = data.prepared;
-  if (!canSubmit(prepared) || prepared.id !== input?.id || !sameSlot(prepared, input)
+  if (!live.portalReady() || !canSubmit(prepared) || prepared.id !== input?.id || !sameSlot(prepared, input)
     || seatKey(prepared.seatType) !== seatKey(input.seatType)) {
     return { allowed: false };
   }
@@ -244,9 +243,11 @@ function state() {
     settings,
     status: {
       message: live.outdated() ? 'Reload HSG Book it Assistant in Chrome to use your saved preferences.' : message || (settings.mode === 'hsg'
-        ? 'Pair the Chrome extension to search for Book it seats.'
+        ? 'Open Book it in Chrome to sign in or check the current session.'
         : 'Start a search to try the demo.'),
       connected: settings.mode === 'hsg' && live.connected(),
+      extensionUpdateRequired: settings.mode === 'hsg' && live.outdated(),
+      portal: settings.mode === 'hsg' ? live.portalStatus() : null,
       busy: busy || live.active(),
       mode: settings.mode,
       nextScan: nextScan(),
@@ -409,15 +410,16 @@ async function serveBridge(request, response, url) {
   if (request.method === 'GET' && path === '/api/bridge/pair') {
     return json(response, 200, {
       ...live.poll(true, url.searchParams.get('version') === '3', url.searchParams.get('seatTypes') === '2'),
-      bridgeVersion: 4,
+      bridgeVersion: 5,
     });
   }
   if (request.method === 'GET' && path === '/api/bridge/next') {
-    const next = live.poll(busy, url.searchParams.get('version') === '3', url.searchParams.get('seatTypes') === '2');
+    const next = live.poll(busy, url.searchParams.get('version') === '3', url.searchParams.get('seatTypes') === '2',
+      url.searchParams.get('portal'));
     return json(response, 200, {
       ...next,
-      bridgeVersion: 4,
-      autoSubmit: !busy && !next.updateRequired && canSubmit(data.prepared),
+      bridgeVersion: 5,
+      autoSubmit: !busy && !next.updateRequired && live.portalReady() && canSubmit(data.prepared),
       submissionPhase: data.prepared ? preparedPhase(data.prepared) : null,
     });
   }
@@ -426,9 +428,9 @@ async function serveBridge(request, response, url) {
     if (busy) return json(response, 409, { error: 'The local assistant is processing another action.' });
     if (input?.status === 'prepared' && data.prepared?.id === input.id && data.prepared.seat === input.seat
       && seatKey(data.prepared.seatType) === seatKey(input.seatType)) {
-      return json(response, 200, { ok: true, autoSubmit: canSubmit(data.prepared) });
+      return json(response, 200, { ok: true, autoSubmit: live.portalReady() && canSubmit(data.prepared) });
     }
-    return json(response, 200, { ...live.result(input), autoSubmit: canSubmit(data.prepared) });
+    return json(response, 200, { ...live.result(input), autoSubmit: live.portalReady() && canSubmit(data.prepared) });
   }
   if (request.method === 'POST' && ['/api/bridge/submit', '/api/bridge/submit-issue'].includes(path)) {
     const input = await body(request);
@@ -469,8 +471,6 @@ async function change(request, path) {
       candidates = [];
       return state();
     }
-    case 'POST /api/sign-in':
-      return { url: PORTAL };
     case 'POST /api/scan':
       if (data.settings.mode === 'hsg') live.queue(true);
       else scanDemo();
