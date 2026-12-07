@@ -7,49 +7,74 @@ const ceilQuarter = value => Math.ceil(value / quarter) * quarter;
 const floorQuarter = value => Math.floor(value / quarter) * quarter;
 const hhmm = value => [Math.floor(value / 60), value % 60]
   .map(part => String(part).padStart(2, '0')).join(':');
+const horizon = (now, releaseTime) => now.time >= releaseTime ? 6 : 5;
 
-function alternatives(start, end, minimum) {
-  const lengths = [...new Set([end - start, Math.max(minimum, floorQuarter((end - start) / 2)), minimum])];
-  const ranges = [];
-  for (const duration of lengths) {
-    if (duration > end - start) continue;
-    for (const offset of new Set([start, end - duration, floorQuarter((start + end - duration) / 2)])) {
-      ranges.push([hhmm(offset), hhmm(offset + duration)]);
-    }
-  }
-  return ranges;
+function offsetDate(date, offset) {
+  const day = new Date(date + 'T00:00:00Z');
+  day.setUTCDate(day.getUTCDate() + offset);
+  return day.toISOString().slice(0, 10);
 }
 
-export function liveWindows(profile, now, bookings, releaseTime) {
-  const latest = now.time >= releaseTime ? 6 : 5;
+export function effectiveWindows(profile, date) {
+  return profile.overrides[date] ?? profile.weekly[weekdays[new Date(date + 'T00:00:00Z').getUTCDay()]] ?? [];
+}
+
+export function containingWindow(profile, { date, start, end }) {
+  const bounds = effectiveWindows(profile, date).find(([from, to]) => from <= start && end <= to);
+  return bounds ? { date, start: bounds[0], end: bounds[1] } : null;
+}
+
+export function windowHasBooking(window, bookings) {
+  return bookings.some(booking => booking.date === window.date && booking.start < window.end && window.start < booking.end);
+}
+
+export function freeTimeRanges(window, bookings) {
+  const free = [];
+  let start = window.start;
+  for (const booking of bookings.filter(item => item.date === window.date).sort((a, b) => a.start.localeCompare(b.start))) {
+    if (booking.start >= window.end) break;
+    if (booking.end <= start) continue;
+    if (booking.start > start) free.push([start, booking.start]);
+    start = booking.end;
+  }
+  if (start < window.end) free.push([start, window.end]);
+  return free;
+}
+
+export function validLiveSlot(profile, now, bookings, releaseTime, slot) {
+  const { date, start, end } = slot;
+  return date >= now.date && date <= offsetDate(now.date, horizon(now, releaseTime))
+    && (date !== now.date || start > now.time)
+    && minutes(start) % quarter === 0 && minutes(end) % quarter === 0
+    && minutes(end) - minutes(start) >= profile.minMinutes
+    && Boolean(containingWindow(profile, slot)) && withinLimits(slot, bookings);
+}
+
+export function liveWindows(profile, now, bookings, releaseTime, targetDate = null, targetWindow = null) {
   const checks = [];
-  for (let offset = latest; offset >= 0; offset--) {
-    const day = new Date(now.date + 'T00:00:00Z');
-    day.setUTCDate(day.getUTCDate() + offset);
-    const date = day.toISOString().slice(0, 10);
+  for (let offset = horizon(now, releaseTime); offset >= 0; offset--) {
+    const date = offsetDate(now.date, offset);
+    if (targetDate && date !== targetDate) continue;
     const existing = bookings.filter(booking => booking.date === date);
-    const remaining = 480 - existing.reduce((total, booking) =>
-      total + minutes(booking.end) - minutes(booking.start), 0);
+    if (existing.length >= 3) continue;
     const minimum = ceilQuarter(profile.minMinutes);
-    if (existing.length >= 3 || remaining < minimum) continue;
-    const windows = profile.overrides[date] ?? profile.weekly[weekdays[day.getUTCDay()]] ?? [];
-    const fullSlots = [];
-    const shorterSlots = [];
+    const windows = effectiveWindows(profile, date);
     for (const [from, to] of windows) {
-      const first = minutes(from);
-      const last = minutes(to);
-      if (existing.some(booking => Math.min(last, minutes(booking.end))
-        - Math.max(first, minutes(booking.start)) >= minimum)) continue;
-      const start = ceilQuarter(Math.max(first, offset === 0 ? minutes(now.time) + 1 : first));
-      const end = floorQuarter(last);
-      for (const [startTime, endTime] of alternatives(start, end, minimum)) {
-        const slot = { date, start: startTime, end: endTime };
-        if (!withinLimits(slot, existing)) continue;
-        const fullLength = minutes(startTime) === start && minutes(endTime) === end;
-        (fullLength ? fullSlots : shorterSlots).push(slot);
+      if (targetWindow && (from !== targetWindow.start || to !== targetWindow.end)) continue;
+      const intervals = [];
+      for (const [freeStart, freeEnd] of freeTimeRanges({ date, start: from, end: to }, existing)) {
+        const first = ceilQuarter(Math.max(minutes(freeStart), offset === 0 ? minutes(now.time) + 1 : 0));
+        const last = floorQuarter(minutes(freeEnd));
+        for (let duration = Math.min(last - first, 480); duration >= minimum; duration -= quarter) {
+          for (let start = first; start + duration <= last; start += quarter) {
+            const slot = { date, start: hhmm(start), end: hhmm(start + duration) };
+            if (withinLimits(slot, existing)) intervals.push({ slot, duration });
+          }
+        }
       }
+      intervals.sort((a, b) => b.duration - a.duration || a.slot.start.localeCompare(b.slot.start));
+      checks.push(...intervals.map(({ slot }) => slot));
     }
-    checks.push(...fullSlots, ...shorterSlots);
   }
   return checks;
 }

@@ -29,6 +29,7 @@ let saving = false;
 let pairing = false;
 let actionPending = false;
 let listKey = "";
+let windowKey = "";
 let stateRequest = 0;
 
 function element(tag, label, className) {
@@ -97,6 +98,7 @@ function setDirty(value = true) {
   dirty = value;
   $("dirty").hidden = !dirty;
   $("save").disabled = saving || !dirty;
+  if (state) renderWindowSearch();
 }
 
 function renderProfileOptions() {
@@ -252,6 +254,8 @@ function renderEvent(event) {
   return row;
 }
 
+const describeIntervals = ranges => ranges.length ? ranges.map(pair => pair.join("–")).join(", ") : "none";
+
 function renderLiveStatus(status, live) {
   const code = live ? (status.bridgeCode || "") : "";
   if ($("bridge-code").value !== code) {
@@ -280,10 +284,49 @@ function renderLiveStatus(status, live) {
     $("prepared-instructions").textContent = detail;
     $("prepared-seat").textContent = prepared.seat;
     $("prepared-time").textContent = dateText(prepared.date) + " · " + prepared.start + "–" + prepared.end;
+    $("prepared-remaining").hidden = !prepared.reviewOnly || !Array.isArray(prepared.remainingGaps);
+    $("prepared-remaining").textContent = $("prepared-remaining").hidden ? ""
+      : "Review only. If you confirm this slot, time still uncovered: " + describeIntervals(prepared.remainingGaps) + ".";
     $("prefill-booking").hidden = inProgress;
     $("prefill-booking").disabled = actionPending;
     $("clear-prepared").disabled = actionPending || status.busy || prepared.phase === "submitting";
   }
+}
+
+function renderWindowSearch() {
+  const { status } = state;
+  const schedule = status.searchWindows;
+  $("window-search").hidden = !schedule;
+  if (!schedule) return;
+  const dates = Object.keys(schedule);
+  const date = $("search-date");
+  date.min = dates[0];
+  date.max = dates.at(-1);
+  const selected = $("search-window");
+  const windows = schedule[date.value] || [];
+  const key = JSON.stringify([date.value, windows]);
+  if (key !== windowKey) {
+    windowKey = key;
+    const previous = selected.dataset.date === date.value ? selected.value : "";
+    const prompt = element("option", windows.length ? "Choose a window" : date.value ? "No saved windows" : "Choose a date first");
+    prompt.value = "";
+    selected.replaceChildren(prompt, ...windows.map(([start, end]) => {
+      const option = element("option", start + "–" + end);
+      option.value = start + "/" + end;
+      return option;
+    }));
+    selected.value = windows.some(pair => pair.join("/") === previous) ? previous : "";
+    selected.dataset.date = date.value;
+  }
+  selected.disabled = !windows.length;
+  const index = windows.findIndex(pair => pair.join("/") === selected.value);
+  const coverage = status.searchCoverage?.[date.value]?.[index];
+  $("window-coverage").hidden = !coverage?.confirmed.length;
+  $("window-coverage").textContent = $("window-coverage").hidden ? ""
+    : "Confirmed in local journal: " + describeIntervals(coverage.confirmed) + ". Uncovered: " + describeIntervals(coverage.remaining) + ".";
+  $("find-window").disabled = $("scan").disabled || dirty || index < 0 || coverage?.remaining.length === 0;
+  const active = state.settings.profiles.find(item => item.id === state.settings.activeProfileId);
+  $("window-auto-hint").hidden = !active?.autoSubmit;
 }
 
 function renderDashboard() {
@@ -315,6 +358,7 @@ function renderDashboard() {
   $("scan").textContent = live && autoSubmit ? "Find and book now" : "Search now";
   $("scan").disabled = actionPending || status.busy || (live && (
     !status.connected || status.extensionUpdateRequired || status.portal !== "ready" || Boolean(status.prepared)));
+  renderWindowSearch();
   $("record-submit").disabled = actionPending;
   renderLiveStatus(status, live);
 
@@ -529,6 +573,21 @@ $("scan").addEventListener("click", () => {
     return;
   }
   runAction("/api/scan");
+});
+
+for (const id of ["search-date", "search-window"]) {
+  $(id).addEventListener("change", () => {
+    showFeedback("", false, $("window-search-feedback"));
+    if (state) renderWindowSearch();
+  });
+}
+
+$("find-window").addEventListener("click", () => {
+  if ($("find-window").disabled) return;
+  const date = $("search-date").value;
+  const [start, end] = $("search-window").value.split("/");
+  if (!state.status.searchWindows?.[date]?.some(pair => pair[0] === start && pair[1] === end)) return;
+  runAction("/api/scan", { date, start, end }, $("window-search-feedback"));
 });
 
 $("pair-chrome").addEventListener("click", () => {

@@ -93,9 +93,9 @@ function chooseSlot(window, seats, preferredCount, booked, opening, closing, min
     }
   }
   options.sort((a, b) => Number(b.full) - Number(a.full)
-    || a.seatRank - b.seatRank
     || b.duration - a.duration
-    || a.start - b.start);
+    || a.start - b.start
+    || a.seatRank - b.seatRank);
   return options[0];
 }
 
@@ -103,7 +103,7 @@ export function demoCandidates(profile, now, bookings, targetDate) {
   const dates = Array.from({ length: 7 }, (_, index) => dateOffset(now.date, index));
   const preferred = [...new Set(profile.seats)].map(id => demoSeats.find(seat => seat.id === id)).filter(Boolean);
   const alternativeSeats = demoSeats.filter(seat => !preferred.includes(seat));
-  const seats = profile.fallback || profile.seats.length === 0 ? [...preferred, ...alternativeSeats] : preferred;
+  const seats = profile.fallback ? [...preferred, ...alternativeSeats] : preferred;
   const matches = [];
 
   for (const date of dates) {
@@ -122,7 +122,7 @@ export function demoCandidates(profile, now, bookings, targetDate) {
       if (booked.length >= maxDailyBookings || remaining < profile.minMinutes) break;
 
       const window = { start: minutes(start), end: minutes(end) };
-      if (!validInterval(window) || booked.some(interval => overlap(window, interval) >= profile.minMinutes)) continue;
+      if (!validInterval(window)) continue;
 
       const match = chooseSlot(window, seats, preferred.length, booked, opening, closing, profile.minMinutes, remaining);
       if (!match) continue;

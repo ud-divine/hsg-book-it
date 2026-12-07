@@ -618,7 +618,7 @@
         bestRank = rank;
       }
     }
-    return preferred ?? (fallback || !seats.length ? allowed[0] : undefined);
+    return preferred ?? (fallback ? allowed[0] : undefined);
   }
 
   function checkSearchPage() {

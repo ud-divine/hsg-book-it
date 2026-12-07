@@ -138,10 +138,25 @@
           <p id="status-message" class="status-message" aria-live="polite">Loading the assistant…</p>
           <p id="next-scan" class="muted" hidden></p>
           <button id="scan" type="button" class="button primary" disabled>Search now</button>
+          <div id="window-search" class="form-grid" hidden>
+            <label class="field">
+              <span>Search date</span>
+              <input id="search-date" type="date">
+            </label>
+            <label class="field">
+              <span>Saved time window</span>
+              <select id="search-window"></select>
+            </label>
+            <button id="find-window" type="button" class="button secondary" disabled>Find for this window</button>
+            <p id="window-coverage" class="muted" role="status" hidden></p>
+            <p id="window-search-feedback" class="muted" role="status" hidden></p>
+            <p id="window-auto-hint" class="muted" hidden>Automatic booking is on. A window with a prior booking is review only.</p>
+          </div>
           <div id="prepared" class="prepared" hidden>
             <h3 id="prepared-title">Booking ready to review</h3>
             <p id="prepared-seat"></p>
             <p id="prepared-time" class="muted"></p>
+            <p id="prepared-remaining" class="muted" hidden></p>
             <p class="muted prepared-instructions" id="prepared-instructions"></p>
             <div class="prepared-actions">
               <button id="prefill-booking" type="button" class="button quiet">Add a confirmed booking manually</button>
