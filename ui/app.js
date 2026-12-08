@@ -30,6 +30,9 @@ let pairing = false;
 let actionPending = false;
 let listKey = "";
 let windowKey = "";
+let previewPending = false;
+let preview = null;
+let renderedPreview = null;
 let stateRequest = 0;
 
 function element(tag, label, className) {
@@ -218,6 +221,8 @@ function renderForm() {
   $("fallback").checked = selected.fallback;
   $("mode").value = draft.mode;
   $("release-time").value = draft.releaseTime;
+  $("release-verified").checked = draft.releaseVerified === true;
+  $("library-automation").checked = draft.libraryAutomationAllowed === true;
   $("auto").checked = draft.auto;
   $("auto-submit").checked = selected.autoSubmit === true;
   renderMode();
@@ -301,9 +306,12 @@ function renderWindowSearch() {
   const dates = Object.keys(schedule);
   const date = $("search-date");
   date.min = dates[0];
-  date.max = dates.at(-1);
+
   const selected = $("search-window");
-  const windows = schedule[date.value] || [];
+  const active = state.settings.profiles.find(item => item.id === state.settings.activeProfileId);
+  const outside = validDate(date.value) && !(status.searchHorizon ?? dates).includes(date.value);
+  const weekday = validDate(date.value) ? days[(new Date(date.value + "T12:00:00Z").getUTCDay() + 6) % 7][0] : "";
+  const windows = schedule[date.value] ?? active?.overrides?.[date.value] ?? active?.weekly?.[weekday] ?? [];
   const key = JSON.stringify([date.value, windows]);
   if (key !== windowKey) {
     windowKey = key;
@@ -324,9 +332,25 @@ function renderWindowSearch() {
   $("window-coverage").hidden = !coverage?.confirmed.length;
   $("window-coverage").textContent = $("window-coverage").hidden ? ""
     : "Confirmed in local journal: " + describeIntervals(coverage.confirmed) + ". Uncovered: " + describeIntervals(coverage.remaining) + ".";
-  $("find-window").disabled = $("scan").disabled || dirty || index < 0 || coverage?.remaining.length === 0;
-  const active = state.settings.profiles.find(item => item.id === state.settings.activeProfileId);
-  $("window-auto-hint").hidden = !active?.autoSubmit;
+  $("find-window").disabled = $("scan").disabled || dirty || outside || previewPending || index < 0 || coverage?.remaining.length === 0;
+  $("window-auto-hint").hidden = !(active?.autoSubmit && state.settings.releaseVerified && state.settings.libraryAutomationAllowed);
+  $("preview-window").disabled = $("find-window").disabled || Boolean(coverage?.confirmed.length);
+  const keyForPreview = previewKey();
+  if (preview && (keyForPreview !== preview.key || outside || coverage?.confirmed.length)) preview = null;
+  const snapshot = !dirty && !outside && !coverage?.confirmed.length ? preview?.result ?? null : null;
+  const previewStatus = outside ? "Outside the checked booking horizon. Availability unknown."
+    : dirty ? "Save preferences before checking availability."
+    : previewPending ? "Checking availability. No seat will be selected."
+    : snapshot ? snapshot.source + " · " + snapshot.date + " · " + snapshot.start + "–" + snapshot.end
+      + " · last checked " + timestampText(snapshot.checkedAt) + " (Zurich). "
+      + (snapshot.seats.length ? "Snapshot only; seats can change." : "No eligible seats at that check.")
+    : preview?.error || "Not checked. Checking availability does not prepare or book a seat.";
+  if ($("preview-status").textContent !== previewStatus) $("preview-status").textContent = previewStatus;
+  if (snapshot !== renderedPreview) {
+    renderedPreview = snapshot;
+    $("preview-seats").replaceChildren(...(snapshot?.seats || []).map(item =>
+      element("li", item.seat + (item.seatType ? " · " + item.seatType : ""))));
+  }
 }
 
 function renderDashboard() {
@@ -354,9 +378,14 @@ function renderDashboard() {
   if ($("status-message").textContent !== message) $("status-message").textContent = message;
   $("next-scan").hidden = !status.nextScan;
   $("next-scan").textContent = status.nextScan ? "Next search · " + timestampText(status.nextScan) : "";
-  const autoSubmit = state.settings.profiles.find(item => item.id === state.settings.activeProfileId)?.autoSubmit;
+  $("schedule-detail").textContent = live ? [
+    status.pauseReason, status.lastAttempt && "Last search attempt: " + timestampText(status.lastAttempt) + " (Zurich).",
+    status.missedRelease && "Missed release check: " + status.missedRelease + "."
+  ].filter(Boolean).join(" ") : "";
+  $("schedule-detail").hidden = !$("schedule-detail").textContent;
+  const autoSubmit = state.settings.releaseVerified && state.settings.libraryAutomationAllowed && state.settings.profiles.find(item => item.id === state.settings.activeProfileId)?.autoSubmit;
   $("scan").textContent = live && autoSubmit ? "Find and book now" : "Search now";
-  $("scan").disabled = actionPending || status.busy || (live && (
+  $("scan").disabled = actionPending || previewPending || status.busy || (live && (
     !status.connected || status.extensionUpdateRequired || status.portal !== "ready" || Boolean(status.prepared)));
   renderWindowSearch();
   $("record-submit").disabled = actionPending;
@@ -443,6 +472,8 @@ function saveInputs() {
   draft.auto = draft.mode === mode && $("auto").checked;
   draft.mode = mode;
   draft.releaseTime = $("release-time").value;
+  draft.releaseVerified = $("release-verified").checked;
+  draft.libraryAutomationAllowed = $("library-automation").checked;
 }
 
 function validateWindows(windows, day, label) {
@@ -503,9 +534,10 @@ $("preferences").addEventListener("submit", async (event) => {
   }
 });
 
-for (const id of ["profile-name", "min-minutes", "seats", "excluded-types", "fallback", "mode", "release-time", "auto", "auto-submit"]) {
+for (const id of ["profile-name", "min-minutes", "seats", "excluded-types", "fallback", "mode", "release-time", "release-verified", "library-automation", "auto", "auto-submit"]) {
   $(id).addEventListener("input", () => {
     if (!draft) return;
+    if (id === "release-time") $("release-verified").checked = false;
     saveInputs();
     if (id === "profile-name") renderProfileOptions();
     if (id === "mode") {
@@ -581,6 +613,40 @@ for (const id of ["search-date", "search-window"]) {
     if (state) renderWindowSearch();
   });
 }
+
+function previewKey() {
+  return JSON.stringify([state.settings, $("search-date").value, $("search-window").value]);
+}
+
+$("preview-window").addEventListener("click", () => {
+  if ($("preview-window").disabled || previewPending) return;
+  const key = previewKey();
+  const date = $("search-date").value;
+  const [start, end] = $("search-window").value.split("/");
+  if (!state.status.searchWindows?.[date]?.some(pair => pair[0] === start && pair[1] === end)) return;
+  const requestId = crypto.randomUUID();
+  preview = null;
+  previewPending = true;
+  renderDashboard();
+  function finish(result, error) {
+    clearTimeout(timer);
+    document.removeEventListener("hsg-book-it-preview-result", onResult);
+    previewPending = false;
+    preview = key === previewKey() ? { key, result, error } : null;
+    renderDashboard();
+  }
+  function onResult({ detail }) {
+    if (detail?.requestId !== requestId) return;
+    const r = detail.result;
+    if (detail.ok === true && r?.date === date && r.start === start && r.end === end && r.source === "Book it"
+      && typeof r.checkedAt === "string" && Number.isFinite(Date.parse(r.checkedAt))
+      && Array.isArray(r.seats) && r.seats.every(item => typeof item?.seat === "string")) finish(r);
+    else finish(null, "Availability unknown. " + (detail.message || "Could not verify the requested window."));
+  }
+  const timer = setTimeout(() => finish(null, "Availability unknown. No verified response from the extension."), 65_000);
+  document.addEventListener("hsg-book-it-preview-result", onResult);
+  document.dispatchEvent(new CustomEvent("hsg-book-it-preview", { detail: { requestId, date, start, end } }));
+});
 
 $("find-window").addEventListener("click", () => {
   if ($("find-window").disabled) return;

@@ -61,7 +61,7 @@ async function fixture(t, { configure = () => {}, available = noSeats, beforePai
   configure(profile, settings);
   const { status } = await server.request('settings', 'PUT', settings);
   if (beforePair) await beforePair(server);
-  const chrome = browser(server, available);
+  const chrome = browser(server, input => input.kind === 'prepare' ? available(input) : undefined);
   chrome.nextTab = search;
   chrome.ready = true;
   assert.equal((await chrome.message({ kind: 'pair', token: status.bridgeCode })).ok, true);
@@ -215,7 +215,9 @@ test('confirmed local bookings enforce account-wide eight-hour and three-slot ca
 test('a confirmed partial booking never triggers automatic seat changes; explicit remainder is review-only', { timeout: 8000 }, async t => {
   let secondPartWorks = false;
   const f = await fixture(t, {
-    configure: profile => {
+    configure: (profile, settings) => {
+      settings.releaseVerified = true;
+      settings.libraryAutomationAllowed = true;
       profile.autoSubmit = true;
       profile.minMinutes = 45;
       profile.weekly = {};

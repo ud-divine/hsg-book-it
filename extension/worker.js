@@ -1,4 +1,4 @@
-importScripts('private-storage.js');
+importScripts('private-storage.js', 'seat-preferences.js');
 
 const ASSISTANT = 'http://127.0.0.1:47229';
 const ASSISTANT_PAGES = new Set([ASSISTANT, 'http://localhost:47229'].flatMap(origin => [
@@ -14,6 +14,7 @@ const pause = (milliseconds) => new Promise((resolve) => setTimeout(resolve, mil
 const access = migratePrivateStorage();
 access.catch(error => console.warn('Book it private storage:', error.message));
 let queue = Promise.resolve();
+let previewActive = false;
 
 function enqueue(callback) {
   const result = queue.then(() => access).then(callback);
@@ -25,13 +26,14 @@ async function ensureAlarm() {
   if (!await chrome.alarms.get(ALARM)) await chrome.alarms.create(ALARM, { periodInMinutes: 1 });
 }
 
-async function bridge(path, token, result, portal) {
+async function bridge(path, token, result, portal, query) {
   let response;
   try {
     const headers = { Authorization: `Bearer ${token}` };
     if (result) headers['Content-Type'] = 'application/json';
     const route = ['pair', 'next'].includes(path)
-      ? path + '?version=3&seatTypes=2' + (portal ? '&portal=' + portal : '') : path;
+      ? path + '?version=3&seatTypes=2' + (portal ? '&portal=' + portal : '')
+      : path + (query ? '?' + new URLSearchParams(query) : '');
     response = await fetch(`${ASSISTANT}/api/bridge/${route}`, {
       method: result ? 'POST' : 'GET',
       headers,
@@ -44,11 +46,16 @@ async function bridge(path, token, result, portal) {
     throw Object.assign(new Error('Start the local assistant and check port 47229.'), { connection: 'offline' });
   }
   if (!response.ok) {
+    const previewError = path === 'preview' && [400, 409].includes(response.status)
+      ? (await response.json().catch(() => null))?.error : null;
     const message = response.status === 403 || response.status === 401
       ? 'Pairing code rejected. Copy the current code from the local assistant.'
       : path === 'pair' && response.status === 404
       ? 'Restart Ouvrir-assistant to load the current version.'
-      : `The local assistant returned HTTP ${response.status}.`;
+      : path === 'preview' && response.status === 404
+      ? 'Restart the local assistant to enable availability previews.'
+      : typeof previewError === 'string' && previewError.length <= 240
+      ? previewError : `The local assistant returned HTTP ${response.status}.`;
     const connection = [401, 403].includes(response.status) ? 'rejected' : 'error';
     throw Object.assign(new Error(message), { status: response.status, connection });
   }
@@ -112,6 +119,56 @@ async function portalStatus(found) {
   const probe = await portalMessage(id, { kind: 'search-ready' }, 2_000).catch(() => null);
   if (probe?.status === 'login') return 'login';
   return searchPage(url) && probe?.status === 'ready' ? 'ready' : 'unchecked';
+}
+
+async function previewAvailability({ date, start, end }) {
+  const day = typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)
+    ? new Date(date + 'T00:00:00Z') : null;
+  const time = value => typeof value === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
+  if (!day || !Number.isFinite(+day) || day.toISOString().slice(0, 10) !== date
+      || !time(start) || !time(end) || start >= end) {
+    throw new Error('Select a saved date and time window.');
+  }
+  const { token, pending, tracking } = await privateStorage.get(['token', 'pending', 'tracking']);
+  if (!token) throw new Error('Pair Chrome with the local assistant first.');
+  if (pending || tracking) throw new Error('Finish or resolve the current booking before checking availability.');
+  const found = await ownedTab();
+  if (!['search', 'login'].includes(found?.role) || await portalStatus(found) !== 'ready') {
+    throw new Error('Open Book it and sign in so the search form is ready.');
+  }
+
+  const slot = { date, start, end };
+  const matches = result => result && Object.keys(slot).every(key => result[key] === slot[key]);
+  const response = await bridge('preview', token, undefined, undefined, slot);
+  verifyBridge(response);
+  const request = response.preview;
+  const preferences = values => Array.isArray(values) && values.length <= 40
+    && values.every(value => typeof value === 'string' && value.length <= 120 && value.trim());
+  if (response.ok !== true || !matches(request) || !preferences(request.seats)
+    || !preferences(request.excludedTypes) || typeof request.fallback !== 'boolean') {
+    throw new Error('The assistant did not verify this availability request.');
+  }
+  // Never send a booking handler message from this path, even if an old content script is installed.
+  const result = await portalMessage(found.tab.id, {
+    kind: 'availability-preview', ...slot,
+    seats: request.seats, fallback: request.fallback, excludedTypes: request.excludedTypes,
+  }).catch(() => null);
+  if (result?.status !== 'availability') {
+    throw new Error(typeof result?.message === 'string' && result.message.length <= 240
+      ? result.message : 'Could not check availability. Refresh the Book it tab or reload the extension.');
+  }
+  const { seatRank, seatTypeAllowed } = globalThis.HsgSeatPreferences ?? {};
+  const validSeat = row => row && typeof row.seat === 'string' && /^\d{1,5}-[A-Z0-9]{1,8}-A09$/.test(row.seat)
+    && (row.seatType === undefined || (typeof row.seatType === 'string' && row.seatType === category(row.seatType)))
+    && seatTypeAllowed(request.excludedTypes, row.seatType)
+    && (request.fallback || seatRank(request.seats, row.seat, row.seatType) >= 0);
+  if (!matches(result) || !Array.isArray(result.seats) || result.seats.length > 1000
+    || typeof seatRank !== 'function' || typeof seatTypeAllowed !== 'function' || !result.seats.every(validSeat)
+    || new Set(result.seats.map(row => row.seat)).size !== result.seats.length) {
+    throw new Error('Book it did not return verified seats for this exact window.');
+  }
+  return { ...slot, checkedAt: new Date().toISOString(), source: 'Book it',
+    seats: result.seats.map(({ seat, seatType }) => ({ seat, ...(seatType ? { seatType } : {}) })) };
 }
 
 async function portalMessage(tabId, message, limit = 45_000) {
@@ -495,6 +552,19 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (message?.kind === 'status-local') {
     if (!localPage) return;
     access.then(() => respond({ ok: true }), () => respond({ ok: false }));
+    return true;
+  }
+  if (message?.kind === 'preview-local') {
+    if (!localPage) return;
+    if (previewActive) {
+      respond({ ok: false, message: 'An availability check is already in progress.' });
+      return true;
+    }
+    previewActive = true;
+    enqueue(() => previewAvailability(message)).then(
+      result => respond({ ok: true, result }),
+      error => respond({ ok: false, message: error.message }),
+    ).finally(() => { previewActive = false; });
     return true;
   }
   if (['pair-local', 'open-local'].includes(message?.kind) ? !localPage : !popup) return;

@@ -8,6 +8,19 @@
       document.documentElement.dataset.bookItExtensionVersion = chrome.runtime.getManifest().version;
     }
   }).catch(() => {});
+  document.addEventListener('hsg-book-it-preview', async event => {
+    const { requestId, date, start, end } = event.detail ?? {};
+    if (typeof requestId !== 'string' || !/^[A-Za-z0-9_-]{1,80}$/.test(requestId)) return;
+    let response;
+    try {
+      response = await chrome.runtime.sendMessage({ kind: 'preview-local', date, start, end });
+    } catch {
+      response = { ok: false, message: 'Reload the extension in Chrome and refresh this tab.' };
+    }
+    document.dispatchEvent(new CustomEvent('hsg-book-it-preview-result', {
+      detail: { requestId, ok: response?.ok === true, message: response?.message, result: response?.result },
+    }));
+  });
   document.addEventListener('hsg-book-it-open', async event => {
     const requestId = event.detail?.requestId;
     if (typeof requestId !== 'string') return;

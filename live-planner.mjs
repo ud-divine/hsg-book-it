@@ -7,13 +7,47 @@ const ceilQuarter = value => Math.ceil(value / quarter) * quarter;
 const floorQuarter = value => Math.floor(value / quarter) * quarter;
 const hhmm = value => [Math.floor(value / 60), value % 60]
   .map(part => String(part).padStart(2, '0')).join(':');
-const horizon = (now, releaseTime) => now.time >= releaseTime ? 6 : 5;
+const zurich = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Europe/Zurich', year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
+let lastRelease;
+
+export function zurichClock(instant) {
+  const [date, time] = zurich.format(instant).split(' ');
+  return { date, time, instant };
+}
+
+export function zurichRelease(date, time) {
+  if (lastRelease?.date === date && lastRelease.time === time) return lastRelease.instant;
+  let wallMinute = Date.parse(date + 'T' + time + ':00Z');
+  // Use the later occurrence in autumn; use the first real wall minute after a spring gap.
+  for (let minute = 0; minute <= 60; minute++, wallMinute += 60_000) {
+    const wallTime = new Date(wallMinute).toISOString().slice(0, 16).replace('T', ' ');
+    for (const hours of [1, 2]) {
+      const instant = wallMinute - hours * 3_600_000;
+      if (zurich.format(instant) !== wallTime) continue;
+      lastRelease = { date, time, instant };
+      return instant;
+    }
+  }
+  return Infinity;
+}
+
+export const releaseReached = (now, time) => Boolean(time) && (now.instant === undefined
+  ? now.time >= time : now.instant >= zurichRelease(now.date, time));
+export const verifiedReleaseTime = settings => settings.releaseVerified === true ? settings.releaseTime : null;
+export const automationAllowed = settings => Boolean(verifiedReleaseTime(settings)) && settings.libraryAutomationAllowed === true;
+const horizon = (now, releaseTime) => releaseReached(now, releaseTime) ? 6 : 5;
 
 function offsetDate(date, offset) {
   const day = new Date(date + 'T00:00:00Z');
   day.setUTCDate(day.getUTCDate() + offset);
   return day.toISOString().slice(0, 10);
 }
+
+export const inBookingHorizon = (date, now, releaseTime) =>
+  date >= now.date && date <= offsetDate(now.date, horizon(now, releaseTime));
 
 export function effectiveWindows(profile, date) {
   return profile.overrides[date] ?? profile.weekly[weekdays[new Date(date + 'T00:00:00Z').getUTCDay()]] ?? [];
@@ -43,7 +77,7 @@ export function freeTimeRanges(window, bookings) {
 
 export function validLiveSlot(profile, now, bookings, releaseTime, slot) {
   const { date, start, end } = slot;
-  return date >= now.date && date <= offsetDate(now.date, horizon(now, releaseTime))
+  return inBookingHorizon(date, now, releaseTime)
     && (date !== now.date || start > now.time)
     && minutes(start) % quarter === 0 && minutes(end) % quarter === 0
     && minutes(end) - minutes(start) >= profile.minMinutes

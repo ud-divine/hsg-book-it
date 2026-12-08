@@ -45,7 +45,8 @@ test('subtracts confirmed intervals and obeys total time, slot count and minimum
 function fixture() {
   const profile = savedProfile();
   const data = {
-    settings: { mode: 'hsg', auto: true, activeProfileId: profile.id, profiles: [profile], releaseTime: '00:00' },
+    settings: { mode: 'hsg', auto: true, activeProfileId: profile.id, profiles: [profile], releaseTime: '00:00',
+      releaseVerified: true, libraryAutomationAllowed: true },
     bookings: [], prepared: null,
   };
   const messages = [];

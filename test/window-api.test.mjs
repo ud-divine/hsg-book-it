@@ -12,6 +12,8 @@ test('pre-submit rechecks intervening local bookings without losing a verified r
   await server.start();
   const { settings } = await server.request('state');
   settings.mode = 'hsg';
+  settings.releaseVerified = true;
+  settings.libraryAutomationAllowed = true;
   const profile = settings.profiles[0];
   profile.seats = [seat];
   profile.autoSubmit = true;
@@ -45,6 +47,8 @@ test('a known HSG reference cannot be manually recorded a second time in another
   await server.start();
   const { settings } = await server.request('state');
   settings.mode = 'hsg';
+  settings.releaseVerified = true;
+  settings.libraryAutomationAllowed = true;
   settings.profiles.push({ ...settings.profiles[0], id: 'other', name: 'Other profile' });
   await server.request('settings', 'PUT', settings);
   await server.request('record', 'POST', { ...slot, end: '11:00', id: 'wres20300107' });

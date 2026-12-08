@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { containingWindow, effectiveWindows, freeTimeRanges, liveWindows, validLiveSlot, windowHasBooking } from './live-planner.mjs';
+import { automationAllowed, containingWindow, effectiveWindows, freeTimeRanges, liveWindows,
+  releaseReached, validLiveSlot, verifiedReleaseTime, windowHasBooking, zurichRelease } from './live-planner.mjs';
 import { allowsSeat, needsSeatTypes } from './seat-rules.mjs';
 
 const delay = 15 * 60_000;
@@ -13,7 +14,7 @@ const continuousWithBooking = (slot, window, bookings) => !windowHasBooking(wind
   || bookings.some(booking => windowHasBooking(window, [booking])
     && (booking.end === slot.start || booking.start === slot.end));
 
-export function createQueue({ read, clock, ready, status, requireInput }) {
+export function createQueue({ read, clock, ready, status, requireInput, recordScheduledAttempt = () => {} }) {
   let job = null;
   let lastContact = 0;
   let lastPortalCheck = 0;
@@ -21,15 +22,17 @@ export function createQueue({ read, clock, ready, status, requireInput }) {
   let leasePausedAt = null;
   let lastAutomaticClient = 0;
   let lastTypeClient = 0;
-  let lastAttempt = 0;
+  let lastAttempt = read().hsgSchedule?.at ?? 0;
+  let lastSearch = read().hsgSchedule?.at ?? 0;
   let lastOpening = '';
+  let missed = read().hsgSchedule?.missed ?? null;
   let halted = false;
   let resume = null;
   const tried = new Map();
   const recent = timestamp => Date.now() - timestamp < 150_000;
   const needsAutomaticClient = () => {
     const { settings } = read();
-    return settings.mode === 'hsg' && settings.profiles.some(
+    return settings.mode === 'hsg' && automationAllowed(settings) && settings.profiles.some(
       profile => profile.id === settings.activeProfileId && profile.autoSubmit === true,
     );
   };
@@ -42,16 +45,19 @@ export function createQueue({ read, clock, ready, status, requireInput }) {
   const connected = () => recent(lastContact);
   const portalStatus = () => recent(lastPortalCheck) ? portal : 'unchecked';
   const portalReady = () => portalStatus() === 'ready';
+  const opening = (settings, now) => now.date + 'T' + settings.releaseTime;
+  const wantsSchedule = settings => settings.auto || settings.profiles.some(
+    profile => profile.id === settings.activeProfileId && profile.autoSubmit === true);
 
   function stillEligible(settings, bookings) {
     const profile = settings.profiles.find(item => item.id === job.profileId);
     const existing = accountBookings(bookings);
     return settings.mode === 'hsg' && settings.activeProfileId === job.profileId
-      && (job.manual || settings.auto || needsAutomaticClient())
+      && (job.manual || (automationAllowed(settings) && wantsSchedule(settings) && releaseReached(clock(), settings.releaseTime)))
       && canSearchSeats(profile) && matchesWindow(profile, job.window)
       && (job.pinned || !windowHasBooking(job.window, existing))
       && continuousWithBooking(job, job.window, existing)
-      && validLiveSlot(profile, clock(), existing, settings.releaseTime, job);
+      && validLiveSlot(profile, clock(), existing, verifiedReleaseTime(settings), job);
   }
 
   function probeKey(profile, existing, window) {
@@ -63,6 +69,16 @@ export function createQueue({ read, clock, ready, status, requireInput }) {
     return liveWindows(profile, now, existing, releaseTime, window.date, window)
       .find(candidate => !checked.has(slotKey(profile.id, candidate))
         && continuousWithBooking(candidate, window, existing));
+  }
+
+  function eligibleWindows(profile, now, existing, releaseTime) {
+    const windows = new Map();
+    for (const slot of liveWindows(profile, now, existing, releaseTime)) {
+      const window = containingWindow(profile, slot);
+      const key = slotKey(profile.id, window);
+      if (!windows.has(key) && !windowHasBooking(window, existing)) windows.set(key, window);
+    }
+    return windows;
   }
 
   function queue(manual = false, targetDate = null, targetWindow = null) {
@@ -79,7 +95,7 @@ export function createQueue({ read, clock, ready, status, requireInput }) {
       halted = false;
     }
     const now = clock();
-    if (now.time >= settings.releaseTime) lastOpening = now.date + 'T' + settings.releaseTime;
+    if (!manual && releaseReached(now, verifiedReleaseTime(settings))) lastOpening = opening(settings, now);
     lastAttempt = Date.now();
     if (!canSearchSeats(profile)) return status('Add a preferred seat or allow alternate seats.');
     for (const [key, attempt] of tried) {
@@ -88,26 +104,21 @@ export function createQueue({ read, clock, ready, status, requireInput }) {
     const existing = accountBookings(bookings);
     let window = requested;
     if (!window) {
-      const slots = liveWindows(profile, now, existing, settings.releaseTime);
-      const eligible = new Map();
-      for (const slot of slots) {
-        const saved = containingWindow(profile, slot);
-        const key = slotKey(profile.id, saved);
-        if (!eligible.has(key) && !windowHasBooking(saved, existing)) eligible.set(key, saved);
-      }
+      const eligible = eligibleWindows(profile, now, existing, verifiedReleaseTime(settings));
       const age = key => tried.get(key) ?? 0;
       window = [...eligible.entries()].sort(([a], [b]) => age(a) - age(b))[0]?.[1];
     }
-    if (!window) return status('This profile has no eligible slots in the next six days.');
+    if (!window) return status('This profile has no eligible slots in the current booking horizon.');
     const key = probeKey(profile, existing, window);
     const checked = pinned && resume?.key === key && lastAttempt < resume.expires ? resume.checked : new Set();
     if (pinned) resume = null;
-    const slot = nextCandidate(profile, now, existing, settings.releaseTime, window, checked);
+    const slot = nextCandidate(profile, now, existing, verifiedReleaseTime(settings), window, checked);
     const reviewOnly = windowHasBooking(window, existing);
     if (!slot) return status(reviewOnly ? 'No eligible slot touches a confirmed booking in this window.'
       : 'No eligible slot remains in the selected window.');
     job = { id: randomUUID(), ...slot, profileId: profile.id, manual, pinned, window, key, checked,
-      count: 0, leased: false, reviewOnly };
+      count: 0, leased: false, reviewOnly,
+      autoAllowed: automationAllowed(settings) && releaseReached(now, settings.releaseTime) };
     tried.set(slotKey(profile.id, window), lastAttempt);
     status('The Chrome extension will start the search when Book it is ready.');
   }
@@ -152,8 +163,20 @@ export function createQueue({ read, clock, ready, status, requireInput }) {
     job.reviewOnly ||= windowHasBooking(job.window, existing);
     Object.assign(job, {
       seats: profile.seats, fallback: profile.fallback, excludedTypes: profile.excludedTypes ?? [],
-      autoSubmit: profile.autoSubmit === true && !job.reviewOnly, key,
+      autoSubmit: profile.autoSubmit === true && job.autoAllowed && automationAllowed(settings) && !job.reviewOnly, key,
     });
+    if (!job.manual) {
+      const now = clock();
+      const key = opening(settings, now);
+      if (read().hsgSchedule?.opening !== key) {
+        const due = zurichRelease(now.date, settings.releaseTime);
+        missed = lastContact >= due + 60_000 ? now.date : null;
+      }
+      recordScheduledAttempt({ opening: key, at: lastContact, missed });
+      lastOpening = key;
+      lastAttempt = lastContact;
+    }
+    lastSearch = lastContact;
     job.leased = true;
     job.expires = lastContact + 4 * 60_000;
     status('Chrome is searching for a seat in Book it.');
@@ -188,7 +211,8 @@ export function createQueue({ read, clock, ready, status, requireInput }) {
       }
       const existing = accountBookings(bookings);
       const reviewOnly = job.reviewOnly || windowHasBooking(job.window, existing);
-      ready({ id, date, start, end, seat, seatType, profileId, autoSubmit: autoSubmit && !reviewOnly,
+      ready({ id, date, start, end, seat, seatType, profileId,
+        autoSubmit: autoSubmit && job.autoAllowed && automationAllowed(settings) && !reviewOnly,
         ...(reviewOnly ? { reviewOnly, remainingGaps: freeTimeRanges(job.window, [...existing, job]) } : {}) });
     } else if (input.status === 'login') {
       portal = 'login';
@@ -209,7 +233,7 @@ export function createQueue({ read, clock, ready, status, requireInput }) {
         } else {
           job.checked.add(slotKey(profileId, job));
           job.count++;
-          const next = nextCandidate(profile, clock(), existing, settings.releaseTime, job.window, job.checked);
+          const next = nextCandidate(profile, clock(), existing, verifiedReleaseTime(settings), job.window, job.checked);
           if (next && job.count < probeBudget) {
             job = { ...job, ...next, id: randomUUID(), leased: false };
             status('No match at the last time checked. Chrome will check the next time in the same window.');
@@ -237,18 +261,65 @@ export function createQueue({ read, clock, ready, status, requireInput }) {
       status('Chrome took too long to respond. Check Book it before searching again.');
     }
     const { settings, prepared } = read();
-    if (settings.mode !== 'hsg' || !(settings.auto || needsAutomaticClient()) || !connected() || outdated()
+    if (settings.mode !== 'hsg' || !automationAllowed(settings) || !wantsSchedule(settings) || !connected() || outdated()
       || job || prepared || halted) return;
     const now = clock();
-    const justOpened = now.time >= settings.releaseTime && lastOpening !== now.date + 'T' + settings.releaseTime;
-    if (justOpened || Date.now() - lastAttempt >= delay) queue();
+    if (!releaseReached(now, settings.releaseTime)) return;
+    const key = opening(settings, now);
+    const newlyOpened = lastOpening !== key && read().hsgSchedule?.opening !== key;
+    if (newlyOpened || Date.now() - lastAttempt >= delay) queue();
+  }
+
+  function missedRelease() {
+    const { settings, bookings, prepared, hsgSchedule } = read();
+    const now = clock();
+    if (missed === now.date) return missed;
+    if (settings.mode !== 'hsg' || !automationAllowed(settings) || !wantsSchedule(settings)
+      || prepared || hsgSchedule?.opening === opening(settings, now)
+      || Date.now() < zurichRelease(now.date, settings.releaseTime) + 60_000) return null;
+    const profile = settings.profiles.find(item => item.id === settings.activeProfileId);
+    if (!canSearchSeats(profile)) return null;
+    const eligible = job && !job.manual && stillEligible(settings, bookings)
+      || eligibleWindows(profile, now, accountBookings(bookings), settings.releaseTime).size > 0;
+    return eligible ? now.date : null;
+  }
+
+  function pauseReason(ignoreRelease = false) {
+    const { settings, prepared } = read();
+    if (settings.mode !== 'hsg') return null;
+    if (prepared) return 'Resolve the prepared booking before the assistant can search again.';
+    if (!verifiedReleaseTime(settings)) return 'Automatic searches are paused until the library release time is verified.';
+    if (settings.libraryAutomationAllowed !== true) return 'Automatic searches are paused until the library allows automation.';
+    if (!wantsSchedule(settings)) return 'Scheduled searches are turned off.';
+    if (outdated()) return 'Reload the Chrome extension.';
+    if (!connected()) return 'No recent contact from the Chrome extension.';
+    if (!portalReady()) return portalStatus() === 'login'
+      ? 'Sign in to Book it before the assistant can search.' : 'Open Book it and verify the search form.';
+    if (halted) return 'Check Book it before starting another search.';
+    if (!ignoreRelease && !releaseReached(clock(), settings.releaseTime)) return 'Waiting for the verified Zurich release time.';
+    return null;
   }
 
   function nextScan() {
-    const { settings, prepared } = read();
-    if (settings.mode !== 'hsg' || !(settings.auto || needsAutomaticClient()) || !portalReady()
-      || outdated() || job || prepared || halted) return null;
+    const { settings } = read();
+    if (settings.mode !== 'hsg' || pauseReason(true) || job) return null;
+    const now = clock();
+    const due = zurichRelease(now.date, settings.releaseTime);
+    if (!releaseReached(now, settings.releaseTime)) return new Date(due).toISOString();
+    if (lastOpening !== opening(settings, now) && read().hsgSchedule?.opening !== opening(settings, now)) {
+      return new Date(Date.now()).toISOString();
+    }
     return new Date(Math.max(Date.now(), lastAttempt + delay)).toISOString();
+  }
+
+  function revokeAutomation() {
+    if (!job) return;
+    if (job.manual) job.autoAllowed = false;
+    else {
+      job = null;
+      leasePausedAt = null;
+      status('The scheduled search paused because the release or authorization settings changed.');
+    }
   }
 
   function skip(prepared) {
@@ -259,5 +330,6 @@ export function createQueue({ read, clock, ready, status, requireInput }) {
   }
 
   return { connected, outdated, portalStatus, portalReady, active: () => Boolean(job),
-    nextScan, poll, queue, result, skip, tick };
+    lastAttempt: () => lastSearch ? new Date(lastSearch).toISOString() : null,
+    missedRelease, pauseReason, nextScan, poll, queue, result, revokeAutomation, skip, tick };
 }

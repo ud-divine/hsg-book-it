@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'no
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { runInNewContext } from 'node:vm';
+import { createContext, runInContext, runInNewContext } from 'node:vm';
 
 const script = name => readFileSync(new URL('../extension/' + name, import.meta.url), 'utf8');
 export const local = 'http://127.0.0.1:47229';
@@ -16,11 +16,11 @@ export const details = search.replace('wsd_search', 'wsd_reservation');
 export const receipt = details + '_summary';
 export const seat = 'T-01-A09';
 
-export async function assistant(t) {
+export async function assistant(t, initialTime = '2030-01-07T07:00:00Z') {
   const folder = mkdtempSync(join(tmpdir(), 'book-it-test-'));
   const clockFile = join(folder, 'clock');
   const preload = join(folder, 'clock.cjs');
-  let now = Date.parse('2030-01-07T07:00:00Z');
+  let now = Date.parse(initialTime);
   function updateClock() {
     const next = clockFile + '.next';
     writeFileSync(next, String(now));
@@ -83,6 +83,11 @@ export async function assistant(t) {
   return {
     now: () => now,
     advance(ms) { now += ms; updateClock(); },
+    setTime(instant) { now = Date.parse(instant); updateClock(); },
+    seedState(state) {
+      assert.equal(child, undefined, 'Seed only before the test service first starts');
+      writeFileSync(join(folder, 'assistant.json'), JSON.stringify(state));
+    },
     start, stop, request,
     bridge(url, init) {
       assert.ok(url.startsWith(local + '/api/bridge/'), 'Never fetch outside the test bridge');
@@ -141,7 +146,8 @@ export function browser(server, onPortal) {
       onUpdated: signal(), onRemoved: signal(),
       sendMessage: async (id, input) => {
         calls.push({ ...input, tabId: id });
-        if (onPortal && input.kind === 'prepare') return onPortal(input);
+        const reply = onPortal?.(input);
+        if (reply !== undefined) return reply;
         switch (input.kind) {
           case 'search-ready': return { status: probe };
           case 'prepare': return selected ? { ...input, seat, status: 'selected' } : { status: 'unavailable' };
@@ -163,28 +169,37 @@ export function browser(server, onPortal) {
     });
   }
   function reloadWorker() {
-    runInNewContext(script('worker.js'), {
-      chrome, URL, AbortSignal, console, crypto: { randomUUID },
+    class FixtureDate extends Date {
+      constructor(...args) { super(...(args.length ? args : [server.now()])); }
+      static now() { return server.now(); }
+    }
+    const context = createContext({
+      chrome, URL, URLSearchParams, AbortSignal, console, crypto: { randomUUID },
       fetch(url, init) {
         requests.push(new URL(url).pathname);
         if (oldServer) return Promise.resolve(Response.json({ bridgeVersion: 4, job: null }));
         return server.bridge(url, init);
       },
-      Date: { now: server.now },
-      importScripts() {}, privateStorage: storage(privateState), migratePrivateStorage: async () => {},
+      Date: FixtureDate,
+      importScripts(...files) {
+        if (files.includes('seat-preferences.js')) runInContext(script('seat-preferences.js'), context);
+      }, privateStorage: storage(privateState), migratePrivateStorage: async () => {},
       setTimeout, clearTimeout, setInterval, clearInterval,
     });
+    runInContext(script('worker.js'), context);
   }
-  function dashboardOpen() {
+  function dashboardEvent(action, detail = {}) {
     const document = new EventTarget();
     document.documentElement = { dataset: {} };
     runInNewContext(script('pair-local.js'), { document, chrome, location: new URL(local + '/'), CustomEvent });
-    const result = once(document, 'hsg-book-it-open-result', { signal: AbortSignal.timeout(2000) });
-    document.dispatchEvent(new CustomEvent('hsg-book-it-open', { detail: { requestId: 'synthetic-open' } }));
+    const name = 'hsg-book-it-' + action;
+    const result = once(document, name + '-result', { signal: AbortSignal.timeout(2000) });
+    document.dispatchEvent(new CustomEvent(name, { detail: { requestId: 'synthetic-' + action, ...detail } }));
     return result.then(([event]) => event.detail);
   }
   reloadWorker();
-  return { active, calls, dashboardOpen, localState, message, notifications, privateState, reloadWorker, requests, tabs,
+  return { active, calls, dashboardEvent, dashboardOpen: () => dashboardEvent('open'),
+    localState, message, notifications, privateState, reloadWorker, requests, tabs,
     set oldServer(value) { oldServer = value; },
     set ready(value) { probe = value ? 'ready' : 'loading'; },
     set nextTab(value) { newTabUrl = value; },
@@ -198,6 +213,10 @@ export async function setup(t, { automatic = false, scheduled = false } = {}) {
   await server.start();
   const { settings } = await server.request('state');
   settings.mode = 'hsg';
+  if (automatic || scheduled) {
+    settings.releaseVerified = true;
+    settings.libraryAutomationAllowed = true;
+  }
   settings.auto = scheduled;
   settings.profiles[0].autoSubmit = automatic;
   settings.profiles[0].seats = [seat];

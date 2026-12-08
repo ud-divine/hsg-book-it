@@ -10,7 +10,8 @@ function fixture(t) {
     minMinutes: 60, weekly: {}, overrides: { '2026-12-07': [['09:00', '11:00']] },
   };
   const data = {
-    settings: { mode: 'hsg', auto: true, activeProfileId: profile.id, profiles: [profile], releaseTime: '00:00' },
+    settings: { mode: 'hsg', auto: true, activeProfileId: profile.id, profiles: [profile], releaseTime: '00:00',
+      releaseVerified: true, libraryAutomationAllowed: true },
     bookings: [], prepared: null,
   };
   const messages = [];
