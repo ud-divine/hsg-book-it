@@ -1,4 +1,4 @@
-importScripts('private-storage.js');
+importScripts('private-storage.js', 'seat-preferences.js');
 
 const ASSISTANT = 'http://127.0.0.1:47229';
 const ASSISTANT_PAGES = new Set([ASSISTANT, 'http://localhost:47229'].flatMap(origin => [
@@ -8,11 +8,13 @@ const PORTAL = 'https://businessplatform.unisg.ch/csp?id=wsd_search';
 const PORTAL_ORIGIN = new URL(PORTAL).origin;
 const ALARM = 'hsg-book-it';
 const NOTIFICATION = 'hsg-book-it-attention';
+const BRIDGE_VERSION = 5;
 const pause = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 const access = migratePrivateStorage();
 access.catch(error => console.warn('Book it private storage:', error.message));
 let queue = Promise.resolve();
+let previewActive = false;
 
 function enqueue(callback) {
   const result = queue.then(() => access).then(callback);
@@ -24,12 +26,14 @@ async function ensureAlarm() {
   if (!await chrome.alarms.get(ALARM)) await chrome.alarms.create(ALARM, { periodInMinutes: 1 });
 }
 
-async function bridge(path, token, result) {
+async function bridge(path, token, result, portal, query) {
   let response;
   try {
     const headers = { Authorization: `Bearer ${token}` };
     if (result) headers['Content-Type'] = 'application/json';
-    const route = ['pair', 'next'].includes(path) ? path + '?version=3&seatTypes=2' : path;
+    const route = ['pair', 'next'].includes(path)
+      ? path + '?version=3&seatTypes=2' + (portal ? '&portal=' + portal : '')
+      : path + (query ? '?' + new URLSearchParams(query) : '');
     response = await fetch(`${ASSISTANT}/api/bridge/${route}`, {
       method: result ? 'POST' : 'GET',
       headers,
@@ -39,15 +43,21 @@ async function bridge(path, token, result) {
       cache: 'no-store',
     });
   } catch {
-    throw new Error('Start the local assistant on this PC and check that it is open on port 47229.');
+    throw Object.assign(new Error('Start the local assistant and check port 47229.'), { connection: 'offline' });
   }
   if (!response.ok) {
+    const previewError = path === 'preview' && [400, 409].includes(response.status)
+      ? (await response.json().catch(() => null))?.error : null;
     const message = response.status === 403 || response.status === 401
       ? 'Pairing code rejected. Copy the current code from the local assistant.'
       : path === 'pair' && response.status === 404
       ? 'Restart Ouvrir-assistant to load the current version.'
-      : `The local assistant returned HTTP ${response.status}.`;
-    throw Object.assign(new Error(message), { status: response.status });
+      : path === 'preview' && response.status === 404
+      ? 'Restart the local assistant to enable availability previews.'
+      : typeof previewError === 'string' && previewError.length <= 240
+      ? previewError : `The local assistant returned HTTP ${response.status}.`;
+    const connection = [401, 403].includes(response.status) ? 'rejected' : 'error';
+    throw Object.assign(new Error(message), { status: response.status, connection });
   }
   return response.json();
 }
@@ -96,24 +106,69 @@ async function openBookIt() {
     await newTab(true);
     return;
   }
-  const returnToSearch = found.role === 'login' && inPortal(found.tab.url) && !searchPage(found.tab.url);
-  const tab = await chrome.tabs.update(found.tab.id, { active: true, ...(returnToSearch ? { url: PORTAL } : {}) });
+  const tab = await chrome.tabs.update(found.tab.id, { active: true });
   await chrome.windows.update(tab.windowId, { focused: true });
 }
 
-async function readySearchTab(id) {
-  const deadline = Date.now() + 90_000;
-  do {
-    const tab = await chrome.tabs.get(id).catch(() => null);
-    if (!tab) throw new Error('The Book it tab was closed.');
-    if (tab.status === 'complete') {
-      if (!searchPage(tab.url)) return tab;
-      const probe = await portalMessage(id, { kind: 'search-ready' }, 2_000).catch(() => null);
-      if (probe?.status === 'ready') return tab;
-    }
-    await pause(750);
-  } while (Date.now() < deadline);
-  throw new Error('The Book it search form did not finish loading. Open Book it and check that the search form is visible in English.');
+async function portalStatus(found) {
+  if (found?.tab.status !== 'complete') return 'unchecked';
+  const { id, url } = found.tab;
+  // Chrome can hide the URL while the owned tab is on the external sign-in page.
+  if (['search', 'login'].includes(found.role) && !inPortal(url)) return 'login';
+  if (!inPortal(url) || (found.role === 'prepared' && !searchPage(url))) return 'unchecked';
+  const probe = await portalMessage(id, { kind: 'search-ready' }, 2_000).catch(() => null);
+  if (probe?.status === 'login') return 'login';
+  return searchPage(url) && probe?.status === 'ready' ? 'ready' : 'unchecked';
+}
+
+async function previewAvailability({ date, start, end }) {
+  const day = typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)
+    ? new Date(date + 'T00:00:00Z') : null;
+  const time = value => typeof value === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
+  if (!day || !Number.isFinite(+day) || day.toISOString().slice(0, 10) !== date
+      || !time(start) || !time(end) || start >= end) {
+    throw new Error('Select a saved date and time window.');
+  }
+  const { token, pending, tracking } = await privateStorage.get(['token', 'pending', 'tracking']);
+  if (!token) throw new Error('Pair Chrome with the local assistant first.');
+  if (pending || tracking) throw new Error('Finish or resolve the current booking before checking availability.');
+  const found = await ownedTab();
+  if (!['search', 'login'].includes(found?.role) || await portalStatus(found) !== 'ready') {
+    throw new Error('Open Book it and sign in so the search form is ready.');
+  }
+
+  const slot = { date, start, end };
+  const matches = result => result && Object.keys(slot).every(key => result[key] === slot[key]);
+  const response = await bridge('preview', token, undefined, undefined, slot);
+  verifyBridge(response);
+  const request = response.preview;
+  const preferences = values => Array.isArray(values) && values.length <= 40
+    && values.every(value => typeof value === 'string' && value.length <= 120 && value.trim());
+  if (response.ok !== true || !matches(request) || !preferences(request.seats)
+    || !preferences(request.excludedTypes) || typeof request.fallback !== 'boolean') {
+    throw new Error('The assistant did not verify this availability request.');
+  }
+  // Never send a booking handler message from this path, even if an old content script is installed.
+  const result = await portalMessage(found.tab.id, {
+    kind: 'availability-preview', ...slot,
+    seats: request.seats, fallback: request.fallback, excludedTypes: request.excludedTypes,
+  }).catch(() => null);
+  if (result?.status !== 'availability') {
+    throw new Error(typeof result?.message === 'string' && result.message.length <= 240
+      ? result.message : 'Could not check availability. Refresh the Book it tab or reload the extension.');
+  }
+  const { seatRank, seatTypeAllowed } = globalThis.HsgSeatPreferences ?? {};
+  const validSeat = row => row && typeof row.seat === 'string' && /^\d{1,5}-[A-Z0-9]{1,8}-A09$/.test(row.seat)
+    && (row.seatType === undefined || (typeof row.seatType === 'string' && row.seatType === category(row.seatType)))
+    && seatTypeAllowed(request.excludedTypes, row.seatType)
+    && (request.fallback || seatRank(request.seats, row.seat, row.seatType) >= 0);
+  if (!matches(result) || !Array.isArray(result.seats) || result.seats.length > 1000
+    || typeof seatRank !== 'function' || typeof seatTypeAllowed !== 'function' || !result.seats.every(validSeat)
+    || new Set(result.seats.map(row => row.seat)).size !== result.seats.length) {
+    throw new Error('Book it did not return verified seats for this exact window.');
+  }
+  return { ...slot, checkedAt: new Date().toISOString(), source: 'Book it',
+    seats: result.seats.map(({ seat, seatType }) => ({ seat, ...(seatType ? { seatType } : {}) })) };
 }
 
 async function portalMessage(tabId, message, limit = 45_000) {
@@ -184,19 +239,10 @@ async function inspectSelection(tabId, slot, ownership) {
   return { status: 'error', message: 'Check the reservation summary in the Book it tab.' };
 }
 
-async function prepare(job) {
+async function prepare(job, tabId) {
   const found = await ownedTab();
-  const reuse = found && ['search', 'login'].includes(found.role) && searchPage(found.tab.url);
-  let searchTab = reuse ? found.tab : null;
-  if (found?.role === 'done' && confirmationPage(found.tab.url)) {
-    searchTab = await chrome.tabs.update(found.tab.id, { url: PORTAL });
-    await setRole(found.tab.id, 'search');
-  }
-  const tab = await readySearchTab((searchTab || await newTab(false)).id);
-  if (!searchPage(tab.url)) {
-    await setRole(tab.id, 'login');
-    return { status: 'login' };
-  }
+  if (found?.tab.id !== tabId || await portalStatus(found) !== 'ready') return { status: 'login' };
+  const { tab } = found;
   let selected;
   for (let retry = 0; retry < 3; retry += 1) {
     try {
@@ -238,6 +284,11 @@ async function prepare(job) {
 
 async function attention(result) {
   if (result.status !== 'prepared' && result.status !== 'login') return;
+  if (result.status === 'login') {
+    const { loginNotified } = await privateStorage.get('loginNotified');
+    if (loginNotified) return;
+    await privateStorage.set({ loginNotified: true });
+  }
   await chrome.notifications.create(NOTIFICATION, {
     type: 'basic',
     iconUrl: chrome.runtime.getURL('book.png'),
@@ -265,6 +316,7 @@ async function submitBooking(token, tracking) {
     }
   }
   if (!detailsPage(tab?.url)) return false;
+  await privateStorage.set({ tracking: { ...tracking, submitAttempted: true } });
   const authorization = await bridge('submit', token, { id, ...slot });
   if (authorization.allowed !== true) return false;
   await setRole(tab.id, 'prepared');
@@ -281,7 +333,7 @@ async function submitBooking(token, tracking) {
   return true;
 }
 
-async function report(token, pending) {
+async function report(token, pending, maySubmit = false) {
   const { tracking } = await privateStorage.get('tracking');
   const interrupted = pending.id === tracking?.id ? { status: 'prepared', seat: tracking.seat, ...seatTypeField(tracking) } : {
     status: 'error', message: 'The search was interrupted. Check the Book it tab before searching again.',
@@ -300,10 +352,10 @@ async function report(token, pending) {
   await privateStorage.remove('pending');
   if (reply.rejected) {
     await privateStorage.remove('tracking');
-    await publish('unavailable', 'The selected seat did not match your saved seat preferences.');
+    await publish('unavailable', 'The selected seat or time did not match your saved preferences.');
     return;
   }
-  if (reply.autoSubmit && result.status === 'prepared' && await submitBooking(token, tracking)) return;
+  if (maySubmit && reply.autoSubmit && result.status === 'prepared' && await submitBooking(token, tracking)) return;
   await publish(result.status, result.message);
   await attention(result);
 }
@@ -342,12 +394,11 @@ async function recordConfirmation(token, tracking, updatedTab) {
   return true;
 }
 
-async function useResponse(token, reply) {
+async function useResponse(token, reply, portal, tabId) {
   const { tracking } = await privateStorage.get('tracking');
   if (!reply.job) {
+    if (tracking && (tracking.proof || reply.hold) && await recordConfirmation(token, tracking)) return;
     if (reply.hold) {
-      if (tracking && await recordConfirmation(token, tracking)) return;
-      if (reply.autoSubmit && await submitBooking(token, tracking)) return;
       if (reply.submissionPhase === 'submitting') {
         await publish('submitting', 'Waiting for Book it to confirm the booking.');
         return;
@@ -356,66 +407,114 @@ async function useResponse(token, reply) {
         await publish('error', 'Book it has not confirmed the result. Check My Requests before searching again.');
         return;
       }
-      if (reply.submissionPhase === 'automatic') {
-        await publish('prepared', 'Reopen the tab prepared by the extension to continue this booking.');
-        return;
-      }
       await publish('prepared', 'A slot is ready to review in Book it. You can dismiss it in the assistant.');
     } else {
-      if (reply.hold === false && tracking) await privateStorage.remove('tracking');
       const { view } = await chrome.storage.local.get('view');
+      if (reply.hold === false) {
+        if (tracking) await privateStorage.remove('tracking');
+        const found = await ownedTab();
+        const releasedDetails = ['prepared', 'review'].includes(found?.role) && detailsPage(found.tab.url);
+        const completedReceipt = found?.role === 'done' && confirmationPage(found.tab.url);
+        if (releasedDetails && (tracking?.submitAttempted || view?.status === 'submitting'
+          || view?.message === 'Book it has not confirmed the result. Check My Requests before searching again.')) {
+          // Leave the prior tab available for manual review even after the hold is dismissed.
+          await newTab(false);
+        } else if (releasedDetails || completedReceipt) {
+          await chrome.tabs.update(found.tab.id, { url: PORTAL });
+          await setRole(found.tab.id, 'search');
+        }
+      }
       if (!view || !['confirmed', 'unavailable', 'error'].includes(view.status)) {
         await publish('idle', 'Assistant connected. Waiting for a search.');
       }
     }
     return;
   }
+  if (portal !== 'ready') return;
   const { job } = reply;
   if (tracking) await privateStorage.remove('tracking');
   await privateStorage.set({ pending: { id: job.id } });
   await publish('preparing', 'Searching for a seat in Book it…');
   let result;
   try {
-    result = await prepare(job);
+    result = await prepare(job, tabId);
   } catch (error) {
     result = { status: 'error', message: error.message };
   }
   const pending = { id: job.id, result: resultPayload(job.id, result) };
   await privateStorage.set({ pending });
-  await report(token, pending);
+  await report(token, pending, true);
+}
+
+const portalMessages = {
+  login: 'Sign in to HSG in the Book it tab. Your pairing is still valid.',
+  unchecked: 'Open Book it and check that the search form is visible.',
+  ready: 'Book it is ready.',
+};
+
+function verifyBridge(response) {
+  if (response.bridgeVersion !== BRIDGE_VERSION || response.updateRequired) {
+    throw Object.assign(new Error('Restart the local assistant and reload this extension.'), { connection: 'update' });
+  }
 }
 
 async function check() {
-  const { token, pending, pairingVersion } = await privateStorage.get(['token', 'pending', 'pairingVersion']);
+  const { token, pending, tracking, pairingVersion } = await privateStorage.get(['token', 'pending', 'tracking', 'pairingVersion']);
   if (!token) return;
   try {
-    if (pairingVersion !== 4) await registerPairing(token);
+    // An older assistant ignores portal status. Use the non-claiming handshake before polling.
+    if (pairingVersion !== BRIDGE_VERSION) await registerPairing(token);
+    else verifyBridge(await bridge('pair', token));
+    const found = await ownedTab();
+    const portal = tracking ? 'unchecked' : await portalStatus(found);
+    const response = await bridge('next', token, undefined, pending && portal === 'ready' ? 'unchecked' : portal);
+    verifyBridge(response);
+    await chrome.storage.local.set({ connection: { status: portal, message: portalMessages[portal] } });
+    if (portal === 'login') {
+      await attention({ status: 'login', message: portalMessages.login });
+    } else if (portal === 'ready') {
+      const { loginNotified } = await privateStorage.get('loginNotified');
+      if (loginNotified) {
+        await privateStorage.remove('loginNotified');
+        await chrome.notifications.clear(NOTIFICATION).catch(() => {});
+      }
+    }
     if (pending) {
       await report(token, pending);
       return;
     }
-    const found = await ownedTab();
-    if (found?.role === 'login' && !searchPage(found.tab.url)) return;
-    const response = await bridge('next', token);
-    if (response.bridgeVersion !== 4) throw new Error('Restart Ouvrir-assistant to load the current version.');
-    await useResponse(token, response);
+    await useResponse(token, response, portal, found?.tab.id);
   } catch (error) {
-    await publish('error', error.message);
+    if (error.connection) {
+      await chrome.storage.local.set({ connection: { status: error.connection, message: error.message } });
+    } else {
+      const { view } = await chrome.storage.local.get('view');
+      if (!['submitting', 'error'].includes(view?.status)) await publish('error', error.message);
+    }
   }
 }
 
 async function registerPairing(token) {
   await access;
-  const current = await privateStorage.get('token');
+  const current = await privateStorage.get(['token', 'pairingVersion']);
   const response = await bridge('pair', token);
-  if (response.bridgeVersion !== 4 || response.updateRequired) {
-    throw new Error('Restart the local assistant and reload this extension.');
-  }
+  verifyBridge(response);
   if (current.token !== token) {
     await privateStorage.remove(['pending', 'tracking']);
   }
-  await privateStorage.set({ token, pairingVersion: 4 });
-  await chrome.storage.local.set({ paired: true, view: { status: 'idle', message: 'Assistant connected.' } });
+  if (current.pairingVersion === 4) {
+    const { view } = await chrome.storage.local.get('view');
+    const obsoleteTransport = view?.status === 'error' && [
+      'Start the local assistant on this PC and check that it is open on port 47229.',
+      'Pairing code rejected. Copy the current code from the local assistant.',
+      'Restart Ouvrir-assistant to load the current version.',
+    ].includes(view.message);
+    if (obsoleteTransport) await chrome.storage.local.remove('view');
+  }
+  await privateStorage.set({ token, pairingVersion: BRIDGE_VERSION });
+  await chrome.storage.local.set({
+    paired: true, connection: { status: 'unchecked', message: portalMessages.unchecked },
+  });
 }
 
 async function pair(value) {
@@ -455,8 +554,24 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
     access.then(() => respond({ ok: true }), () => respond({ ok: false }));
     return true;
   }
-  if (message?.kind === 'pair-local' ? !localPage : !popup) return;
-  const actions = { pair: () => pair(message.token), 'pair-local': () => pair(message.token), check, open: openBookIt };
+  if (message?.kind === 'preview-local') {
+    if (!localPage) return;
+    if (previewActive) {
+      respond({ ok: false, message: 'An availability check is already in progress.' });
+      return true;
+    }
+    previewActive = true;
+    enqueue(() => previewAvailability(message)).then(
+      result => respond({ ok: true, result }),
+      error => respond({ ok: false, message: error.message }),
+    ).finally(() => { previewActive = false; });
+    return true;
+  }
+  if (['pair-local', 'open-local'].includes(message?.kind) ? !localPage : !popup) return;
+  const actions = {
+    pair: () => pair(message.token), 'pair-local': () => pair(message.token),
+    check, open: openBookIt, 'open-local': openBookIt,
+  };
   const action = actions[message?.kind];
   if (!Object.hasOwn(actions, message?.kind)) return;
   const pending = ['pair', 'pair-local'].includes(message.kind) ? action() : enqueue(action);

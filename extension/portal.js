@@ -527,7 +527,8 @@
     const header = area.querySelector('.no-results-pane #noSearchResultsHeader');
     const reason = area.querySelector('.no-results-pane #noSearchResultsMsg');
     const overlap = empty && visible(reason) && /^please note[.:]?\s+you have a reservation that overlaps with this date and time[.!]?$/i.test(displayed(reason));
-    return { area, cards, empty, counts: declaredCount?.[1], header: visible(header) ? header : null, overlap };
+    return { area, cards, empty, counts: declaredCount?.[1], header: visible(header) ? header : null,
+      reason: visible(reason) ? displayed(reason) : '', overlap, addCount: buttons.length };
   }
 
   function beforeSearch() {
@@ -570,7 +571,7 @@
           readySince = undefined;
           return;
         }
-        const key = `${result.counts}/${result.empty}/${result.overlap}/${seats}`;
+        const key = `${result.counts}/${result.empty}/${result.reason}/${result.addCount}/${seats}`;
         if (lastKey !== key || readySince === undefined) readySince = Date.now();
         lastKey = key;
         if (Date.now() - readySince >= 650) return result;
@@ -618,7 +619,7 @@
         bestRank = rank;
       }
     }
-    return preferred ?? (fallback || !seats.length ? allowed[0] : undefined);
+    return preferred ?? (fallback ? allowed[0] : undefined);
   }
 
   function checkSearchPage() {
@@ -631,8 +632,76 @@
   }
 
   function searchReady() {
+    const form = route() === searchPage && locateSearch();
+    if (!form && (shown(document, 'input[type=password]').length
+        || labelNodes(document, /^(?:login|sign in|connectez-vous)$/i).length)) {
+      return { status: 'login' };
+    }
     checkSearchPage();
-    return { status: locateSearch() && !resultsLoading() ? 'ready' : 'loading' };
+    return { status: form && !searchInProgress && !navigationInProgress
+      && !selectionFooter() && !resultsLoading() ? 'ready' : 'loading' };
+  }
+
+  async function searchResults(slot) {
+    if (selectionFooter()) throw new PortalError('Finish or remove the existing selection in Book it.');
+    const first = await until(locateSearch, 3_000);
+    if (!first) {
+      throw new PortalError('The Book it search form is missing. Open the search form and choose English from the Language menu.');
+    }
+    if (!await setType(first.type)) throw new PortalError('Select “Reserve a Study Space” under Type.');
+    let form = await until(locateSearch, 4500);
+    if (!form || !isLibrary(form.building)) {
+      throw new PortalError('Select “A 09 Bibliothek/Audimax” under Building and search again.');
+    }
+    if (!await setDate(form.date, slot.date)) {
+      throw new PortalError('Choose the date in the “On” calendar and search again.');
+    }
+    form = await until(locateSearch, 4500);
+    if (!form || !await setHour(form.start, slot.start)) {
+      throw new PortalError('The “From” field rejected the start time. Check the times offered by Book it.');
+    }
+    form = await until(locateSearch, 4500);
+    if (!form || !await setHour(form.end, slot.end)) {
+      throw new PortalError('The “To” field rejected the end time. Check the times offered by Book it.');
+    }
+    form = await stable(() => {
+      const current = locateSearch();
+      return current && searchValues(current, slot) && enabled(current.search) && !resultsLoading() ? current : null;
+    }, 4500);
+    if (!form) {
+      throw new PortalError('The date, times, or building in Book it differ from the requested slot.');
+    }
+    const restricted = quotaRestriction(slot);
+    if (restricted) return { blocked: restricted };
+    const cardView = document.querySelector('#viewOption_0');
+    if (form.known && visible(cardView) && cardView.getAttribute('aria-label') === 'Card') {
+      if (!enabled(cardView)) throw new PortalError('Choose the “Card” view in Book it.');
+      cardView.click();
+      if (!await until(() => document.querySelector('#viewOption_0')?.getAttribute('aria-label') === 'Card Selected', 2000)) {
+        throw new PortalError('Choose the “Card” view in Book it.');
+      }
+    }
+    form = locateSearch();
+    if (!form || !searchValues(form, slot) || !enabled(form.search) || resultsLoading()) {
+      throw new PortalError('The date, times, or building in Book it differ from the requested slot.');
+    }
+    const query = beforeSearch();
+    let results;
+    try {
+      form.search.click();
+      results = await until(query.readFresh, 12_000);
+    } finally {
+      query.disconnect();
+    }
+    checkSearchPage();
+    form = locateSearch();
+    if (!form || !searchValues(form, slot) || selectionFooter()) {
+      throw new PortalError('The search or selection changed. Start a fresh search.');
+    }
+    if (!results) {
+      throw new PortalError('Could not verify fresh results. Choose the “Card” view and search again.');
+    }
+    return results;
   }
 
   async function prepare(request) {
@@ -643,66 +712,14 @@
       const slot = readRequest(request);
       const preferred = Array.isArray(request.seats) ? request.seats : [];
       const excludedTypes = Array.isArray(request.excludedTypes) ? request.excludedTypes : [];
-      if (selectionFooter()) throw new PortalError('Finish or remove the existing selection in Book it.');
-      const first = await until(locateSearch, 3_000);
-      if (!first) {
-        throw new PortalError('The Book it search form is missing. Open the search form and choose English from the Language menu.');
-      }
-      if (!await setType(first.type)) throw new PortalError('Select “Reserve a Study Space” under Type.');
-      let form = await until(locateSearch, 4500);
-      if (!form || !isLibrary(form.building)) {
-        throw new PortalError('Select “A 09 Bibliothek/Audimax” under Building and search again.');
-      }
-      if (!await setDate(form.date, slot.date)) {
-        throw new PortalError('Choose the date in the “On” calendar and search again.');
-      }
-      form = await until(locateSearch, 4500);
-      if (!form || !await setHour(form.start, slot.start)) {
-        throw new PortalError('The “From” field rejected the start time. Check the times offered by Book it.');
-      }
-      form = await until(locateSearch, 4500);
-      if (!form || !await setHour(form.end, slot.end)) {
-        throw new PortalError('The “To” field rejected the end time. Check the times offered by Book it.');
-      }
-      form = await stable(() => {
-        const current = locateSearch();
-        return current && searchValues(current, slot) && enabled(current.search) && !resultsLoading() ? current : null;
-      }, 4500);
-      if (!form) {
-        throw new PortalError('The date, times, or building in Book it differ from the requested slot.');
-      }
-      const restricted = quotaRestriction(slot);
-      if (restricted) return { status: 'unavailable', message: restricted };
-      const cardView = document.querySelector('#viewOption_0');
-      if (form.known && visible(cardView) && cardView.getAttribute('aria-label') === 'Card') {
-        if (!enabled(cardView)) throw new PortalError('Choose the “Card” view in Book it.');
-        cardView.click();
-        if (!await until(() => document.querySelector('#viewOption_0')?.getAttribute('aria-label') === 'Card Selected', 2000)) {
-          throw new PortalError('Choose the “Card” view in Book it.');
-        }
-      }
-      form = locateSearch();
-      if (!form || !searchValues(form, slot) || !enabled(form.search) || resultsLoading()) {
-        throw new PortalError('The date, times, or building in Book it differ from the requested slot.');
-      }
-      const query = beforeSearch();
-      let results;
-      try {
-        form.search.click();
-        results = await until(query.readFresh, 12_000);
-      } finally {
-        query.disconnect();
-      }
-      checkSearchPage();
-      if (!results) {
-        throw new PortalError('Could not verify fresh results. Choose the “Card” view and search again.');
-      }
+      const results = await searchResults(slot);
+      if (results.blocked) return { status: 'unavailable', message: results.blocked };
       if (results.empty) return { status: 'unavailable', message: results.overlap
         ? 'Book it reports an overlapping reservation for this time slot.'
         : 'Book it returned no seats for this time slot.' };
       const choice = chooseCard(results, preferred, excludedTypes, request.fallback === true);
       if (!choice) return { status: 'unavailable', message: 'No available seat matches the preferences.' };
-      form = locateSearch();
+      const form = locateSearch();
       if (!form || !searchValues(form, slot) || selectionFooter() || !visible(choice.button) || !enabled(choice.button)) {
         throw new PortalError('The search or selection changed. Start a fresh search.');
       }
@@ -717,6 +734,33 @@
       }
       currentSelection = { ...slot, seat: choice.seat, seatType: choice.seatType };
       return { status: 'selected', ...currentSelection };
+    } finally {
+      searchInProgress = false;
+    }
+  }
+
+  async function availability(request) {
+    if (searchInProgress || navigationInProgress) throw new PortalError('A search is already in progress.');
+    searchInProgress = true;
+    try {
+      checkSearchPage();
+      const { date, start, end } = readRequest(request);
+      const results = await searchResults({ date, start, end });
+      if (results.blocked || results.overlap) {
+        throw new PortalError(results.blocked || 'Book it reports an overlapping reservation for this time slot.');
+      }
+      // Do not label a partial or unparseable result list as verified inventory.
+      if (results.empty ? ((results.counts !== undefined && results.counts !== '0')
+        || (results.reason && !emptyResults.test(results.reason)))
+        : (Number(results.counts) !== results.cards.length || results.addCount !== results.cards.length
+          || new Set(results.cards.map(card => card.seat)).size !== results.cards.length)) {
+        throw new PortalError('Could not verify the complete Book it result list.');
+      }
+      const { seatRank, seatTypeAllowed } = preferences();
+      const seats = results.cards.filter(card => seatTypeAllowed(request.excludedTypes, card.seatType)
+        && (request.fallback === true || seatRank(request.seats, card.seat, card.seatType) >= 0))
+        .map(({ seat, seatType }) => ({ seat, ...(seatType ? { seatType } : {}) }));
+      return { status: 'availability', date, start, end, seats };
     } finally {
       searchInProgress = false;
     }
@@ -907,7 +951,9 @@
     return { status: 'confirmed', ok: true, state: 'confirmed', ...slot, reference: references(referenceSection)[0] };
   }
 
-  const handlers = { 'search-ready': searchReady, prepare, next, inspect, submit, confirmed };
+  const handlers = {
+    'search-ready': searchReady, 'availability-preview': availability, prepare, next, inspect, submit, confirmed,
+  };
   chrome.runtime.onMessage.addListener((request, sender, respond) => {
     if (sender.id !== chrome.runtime.id || !Object.hasOwn(handlers, request?.kind)) return false;
     Promise.resolve().then(() => handlers[request.kind](request)).then(respond).catch(error => {

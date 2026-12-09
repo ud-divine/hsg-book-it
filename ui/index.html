@@ -106,12 +106,15 @@
               <label class="field">
                 <span>Expected release time</span>
                 <input id="release-time" type="time" required>
-                <small>Zurich time.</small>
+                <small>Europe/Zurich. The default is not a verified HSG release time.</small>
               </label>
             </div>
             <p id="hsg-mode-hint" class="notice" hidden>Keep this assistant and Chrome open with your HSG account signed in. Calendar and phone notifications use the confirmed booking.</p>
             <label class="check-row"><input id="auto" type="checkbox"> <span id="auto-label">Run the demo automatically</span></label>
             <div id="auto-booking-controls" hidden>
+              <label class="check-row"><input id="release-verified" type="checkbox"> I verified this release time with the library or through an authorized observation.</label>
+              <label class="check-row"><input id="library-automation" type="checkbox"> I confirmed that the library permits this assistant’s automated searches and bookings.</label>
+              <p class="muted">Leave these unchecked if unknown. They apply to this installation. They do not turn on automatic booking for a profile.</p>
               <label class="check-row"><input id="auto-submit" type="checkbox" aria-describedby="auto-submit-hint"> Search and book matching seats automatically</label>
               <p id="auto-submit-hint" class="muted">Review the <a href="https://www.unisg.ch/en/university/library/search-and-use/borrowing-user-account/regulations-for-use/" target="_blank" rel="noreferrer">HSG library regulations</a> and the Library Terms of Use in Book it. By saving this option, you authorize the extension to accept those terms and submit matching bookings for this profile in your signed-in HSG account.</p>
             </div>
@@ -133,13 +136,34 @@
             <h2 id="status-title">Search status</h2>
             <span id="connection-pill" class="pill neutral">Waiting</span>
           </div>
+          <p id="portal-status" class="muted" role="status" hidden></p>
+          <p id="open-book-it-status" class="muted" role="status" hidden></p>
           <p id="status-message" class="status-message" aria-live="polite">Loading the assistant…</p>
+          <p id="schedule-detail" class="muted" hidden></p>
           <p id="next-scan" class="muted" hidden></p>
           <button id="scan" type="button" class="button primary" disabled>Search now</button>
+          <div id="window-search" class="form-grid" hidden>
+            <label class="field">
+              <span>Search date</span>
+              <input id="search-date" type="date">
+            </label>
+            <label class="field">
+              <span>Saved time window</span>
+              <select id="search-window"></select>
+            </label>
+            <button id="preview-window" type="button" class="button secondary" disabled>Check availability only</button>
+            <p id="preview-status" role="status" class="muted">Not checked.</p>
+            <ul id="preview-seats" class="records" aria-label="Eligible seats at the last check"></ul>
+            <button id="find-window" type="button" class="button secondary" disabled>Find for this window</button>
+            <p id="window-coverage" class="muted" role="status" hidden></p>
+            <p id="window-search-feedback" class="muted" role="status" hidden></p>
+            <p id="window-auto-hint" class="muted" hidden>Automatic booking is on. A window with a prior booking is review only.</p>
+          </div>
           <div id="prepared" class="prepared" hidden>
             <h3 id="prepared-title">Booking ready to review</h3>
             <p id="prepared-seat"></p>
             <p id="prepared-time" class="muted"></p>
+            <p id="prepared-remaining" class="muted" hidden></p>
             <p class="muted prepared-instructions" id="prepared-instructions"></p>
             <div class="prepared-actions">
               <button id="prefill-booking" type="button" class="button quiet">Add a confirmed booking manually</button>

@@ -29,6 +29,10 @@ let saving = false;
 let pairing = false;
 let actionPending = false;
 let listKey = "";
+let windowKey = "";
+let previewPending = false;
+let preview = null;
+let renderedPreview = null;
 let stateRequest = 0;
 
 function element(tag, label, className) {
@@ -97,6 +101,7 @@ function setDirty(value = true) {
   dirty = value;
   $("dirty").hidden = !dirty;
   $("save").disabled = saving || !dirty;
+  if (state) renderWindowSearch();
 }
 
 function renderProfileOptions() {
@@ -216,6 +221,8 @@ function renderForm() {
   $("fallback").checked = selected.fallback;
   $("mode").value = draft.mode;
   $("release-time").value = draft.releaseTime;
+  $("release-verified").checked = draft.releaseVerified === true;
+  $("library-automation").checked = draft.libraryAutomationAllowed === true;
   $("auto").checked = draft.auto;
   $("auto-submit").checked = selected.autoSubmit === true;
   renderMode();
@@ -252,6 +259,8 @@ function renderEvent(event) {
   return row;
 }
 
+const describeIntervals = ranges => ranges.length ? ranges.map(pair => pair.join("–")).join(", ") : "none";
+
 function renderLiveStatus(status, live) {
   const code = live ? (status.bridgeCode || "") : "";
   if ($("bridge-code").value !== code) {
@@ -259,7 +268,7 @@ function renderLiveStatus(status, live) {
     showFeedback("", false, $("bridge-feedback"));
   }
   $("copy-bridge").disabled = !code;
-  $("pair-chrome").disabled = !code || pairing || status.connected;
+  $("pair-chrome").disabled = !code || pairing || (status.connected && !status.extensionUpdateRequired);
   $("pairing-card").hidden = !live;
   $("record-card").hidden = !live;
 
@@ -268,7 +277,9 @@ function renderLiveStatus(status, live) {
   if (prepared) {
     const inProgress = prepared.phase === "automatic" || prepared.phase === "submitting";
     const instructions = {
-      automatic: ["Match found", "The extension will submit this booking in your Book it tab."],
+      automatic: ["Match found", status.portal === "ready"
+        ? "The extension will submit this booking in your Book it tab."
+        : "Open Book it to check the sign-in and booking status."],
       submitting: ["Booking in progress", "Leave the Book it tab open while the extension waits for confirmation."],
       check: ["Check the result in Book it", "Check My Requests before dismissing this slot or starting another search."],
       manual: ["Booking ready to review", "Accept the terms and submit in Book it. Leave the tab open for the assistant to read the confirmation."],
@@ -278,9 +289,67 @@ function renderLiveStatus(status, live) {
     $("prepared-instructions").textContent = detail;
     $("prepared-seat").textContent = prepared.seat;
     $("prepared-time").textContent = dateText(prepared.date) + " · " + prepared.start + "–" + prepared.end;
+    $("prepared-remaining").hidden = !prepared.reviewOnly || !Array.isArray(prepared.remainingGaps);
+    $("prepared-remaining").textContent = $("prepared-remaining").hidden ? ""
+      : "Review only. If you confirm this slot, time still uncovered: " + describeIntervals(prepared.remainingGaps) + ".";
     $("prefill-booking").hidden = inProgress;
     $("prefill-booking").disabled = actionPending;
     $("clear-prepared").disabled = actionPending || status.busy || prepared.phase === "submitting";
+  }
+}
+
+function renderWindowSearch() {
+  const { status } = state;
+  const schedule = status.searchWindows;
+  $("window-search").hidden = !schedule;
+  if (!schedule) return;
+  const dates = Object.keys(schedule);
+  const date = $("search-date");
+  date.min = dates[0];
+
+  const selected = $("search-window");
+  const active = state.settings.profiles.find(item => item.id === state.settings.activeProfileId);
+  const outside = validDate(date.value) && !(status.searchHorizon ?? dates).includes(date.value);
+  const weekday = validDate(date.value) ? days[(new Date(date.value + "T12:00:00Z").getUTCDay() + 6) % 7][0] : "";
+  const windows = schedule[date.value] ?? active?.overrides?.[date.value] ?? active?.weekly?.[weekday] ?? [];
+  const key = JSON.stringify([date.value, windows]);
+  if (key !== windowKey) {
+    windowKey = key;
+    const previous = selected.dataset.date === date.value ? selected.value : "";
+    const prompt = element("option", windows.length ? "Choose a window" : date.value ? "No saved windows" : "Choose a date first");
+    prompt.value = "";
+    selected.replaceChildren(prompt, ...windows.map(([start, end]) => {
+      const option = element("option", start + "–" + end);
+      option.value = start + "/" + end;
+      return option;
+    }));
+    selected.value = windows.some(pair => pair.join("/") === previous) ? previous : "";
+    selected.dataset.date = date.value;
+  }
+  selected.disabled = !windows.length;
+  const index = windows.findIndex(pair => pair.join("/") === selected.value);
+  const coverage = status.searchCoverage?.[date.value]?.[index];
+  $("window-coverage").hidden = !coverage?.confirmed.length;
+  $("window-coverage").textContent = $("window-coverage").hidden ? ""
+    : "Confirmed in local journal: " + describeIntervals(coverage.confirmed) + ". Uncovered: " + describeIntervals(coverage.remaining) + ".";
+  $("find-window").disabled = $("scan").disabled || dirty || outside || previewPending || index < 0 || coverage?.remaining.length === 0;
+  $("window-auto-hint").hidden = !(active?.autoSubmit && state.settings.releaseVerified && state.settings.libraryAutomationAllowed);
+  $("preview-window").disabled = $("find-window").disabled || Boolean(coverage?.confirmed.length);
+  const keyForPreview = previewKey();
+  if (preview && (keyForPreview !== preview.key || outside || coverage?.confirmed.length)) preview = null;
+  const snapshot = !dirty && !outside && !coverage?.confirmed.length ? preview?.result ?? null : null;
+  const previewStatus = outside ? "Outside the checked booking horizon. Availability unknown."
+    : dirty ? "Save preferences before checking availability."
+    : previewPending ? "Checking availability. No seat will be selected."
+    : snapshot ? snapshot.source + " · " + snapshot.date + " · " + snapshot.start + "–" + snapshot.end
+      + " · last checked " + timestampText(snapshot.checkedAt) + " (Zurich). "
+      + (snapshot.seats.length ? "Snapshot only; seats can change." : "No eligible seats at that check.")
+    : preview?.error || "Not checked. Checking availability does not prepare or book a seat.";
+  if ($("preview-status").textContent !== previewStatus) $("preview-status").textContent = previewStatus;
+  if (snapshot !== renderedPreview) {
+    renderedPreview = snapshot;
+    $("preview-seats").replaceChildren(...(snapshot?.seats || []).map(item =>
+      element("li", item.seat + (item.seatType ? " · " + item.seatType : ""))));
   }
 }
 
@@ -292,18 +361,33 @@ function renderDashboard() {
   mode.textContent = live ? "HSG Book it" : "Demo";
   mode.classList.toggle("attention", !live);
   const connection = $("connection-pill");
-  connection.textContent = live ? (status.connected ? "Extension connected" : "Pair extension")
+  connection.textContent = live ? (status.extensionUpdateRequired ? "Reload extension"
+    : status.connected ? "Extension connected" : "No recent extension contact")
     : (status.busy ? "Searching…" : "Demo");
   connection.classList.toggle("neutral", live ? !status.connected : !status.busy);
+  const portal = $("portal-status");
+  portal.hidden = !live;
+  const portalLabel = {
+    login: "Book it: sign-in required",
+    ready: "Book it: search ready",
+  }[status.portal] || "Book it: sign-in not yet checked";
+  if (portal.textContent !== portalLabel) portal.textContent = portalLabel;
   const message = status.message || (live
     ? "Pair the Chrome extension and sign in to your HSG account."
     : "Set your study hours to try a demo search.");
   if ($("status-message").textContent !== message) $("status-message").textContent = message;
   $("next-scan").hidden = !status.nextScan;
   $("next-scan").textContent = status.nextScan ? "Next search · " + timestampText(status.nextScan) : "";
-  const autoSubmit = state.settings.profiles.find(item => item.id === state.settings.activeProfileId)?.autoSubmit;
+  $("schedule-detail").textContent = live ? [
+    status.pauseReason, status.lastAttempt && "Last search attempt: " + timestampText(status.lastAttempt) + " (Zurich).",
+    status.missedRelease && "Missed release check: " + status.missedRelease + "."
+  ].filter(Boolean).join(" ") : "";
+  $("schedule-detail").hidden = !$("schedule-detail").textContent;
+  const autoSubmit = state.settings.releaseVerified && state.settings.libraryAutomationAllowed && state.settings.profiles.find(item => item.id === state.settings.activeProfileId)?.autoSubmit;
   $("scan").textContent = live && autoSubmit ? "Find and book now" : "Search now";
-  $("scan").disabled = actionPending || status.busy || (live && (!status.connected || Boolean(status.prepared)));
+  $("scan").disabled = actionPending || previewPending || status.busy || (live && (
+    !status.connected || status.extensionUpdateRequired || status.portal !== "ready" || Boolean(status.prepared)));
+  renderWindowSearch();
   $("record-submit").disabled = actionPending;
   renderLiveStatus(status, live);
 
@@ -388,6 +472,8 @@ function saveInputs() {
   draft.auto = draft.mode === mode && $("auto").checked;
   draft.mode = mode;
   draft.releaseTime = $("release-time").value;
+  draft.releaseVerified = $("release-verified").checked;
+  draft.libraryAutomationAllowed = $("library-automation").checked;
 }
 
 function validateWindows(windows, day, label) {
@@ -448,9 +534,10 @@ $("preferences").addEventListener("submit", async (event) => {
   }
 });
 
-for (const id of ["profile-name", "min-minutes", "seats", "excluded-types", "fallback", "mode", "release-time", "auto", "auto-submit"]) {
+for (const id of ["profile-name", "min-minutes", "seats", "excluded-types", "fallback", "mode", "release-time", "release-verified", "library-automation", "auto", "auto-submit"]) {
   $(id).addEventListener("input", () => {
     if (!draft) return;
+    if (id === "release-time") $("release-verified").checked = false;
     saveInputs();
     if (id === "profile-name") renderProfileOptions();
     if (id === "mode") {
@@ -520,6 +607,55 @@ $("scan").addEventListener("click", () => {
   runAction("/api/scan");
 });
 
+for (const id of ["search-date", "search-window"]) {
+  $(id).addEventListener("change", () => {
+    showFeedback("", false, $("window-search-feedback"));
+    if (state) renderWindowSearch();
+  });
+}
+
+function previewKey() {
+  return JSON.stringify([state.settings, $("search-date").value, $("search-window").value]);
+}
+
+$("preview-window").addEventListener("click", () => {
+  if ($("preview-window").disabled || previewPending) return;
+  const key = previewKey();
+  const date = $("search-date").value;
+  const [start, end] = $("search-window").value.split("/");
+  if (!state.status.searchWindows?.[date]?.some(pair => pair[0] === start && pair[1] === end)) return;
+  const requestId = crypto.randomUUID();
+  preview = null;
+  previewPending = true;
+  renderDashboard();
+  function finish(result, error) {
+    clearTimeout(timer);
+    document.removeEventListener("hsg-book-it-preview-result", onResult);
+    previewPending = false;
+    preview = key === previewKey() ? { key, result, error } : null;
+    renderDashboard();
+  }
+  function onResult({ detail }) {
+    if (detail?.requestId !== requestId) return;
+    const r = detail.result;
+    if (detail.ok === true && r?.date === date && r.start === start && r.end === end && r.source === "Book it"
+      && typeof r.checkedAt === "string" && Number.isFinite(Date.parse(r.checkedAt))
+      && Array.isArray(r.seats) && r.seats.every(item => typeof item?.seat === "string")) finish(r);
+    else finish(null, "Availability unknown. " + (detail.message || "Could not verify the requested window."));
+  }
+  const timer = setTimeout(() => finish(null, "Availability unknown. No verified response from the extension."), 65_000);
+  document.addEventListener("hsg-book-it-preview-result", onResult);
+  document.dispatchEvent(new CustomEvent("hsg-book-it-preview", { detail: { requestId, date, start, end } }));
+});
+
+$("find-window").addEventListener("click", () => {
+  if ($("find-window").disabled) return;
+  const date = $("search-date").value;
+  const [start, end] = $("search-window").value.split("/");
+  if (!state.status.searchWindows?.[date]?.some(pair => pair[0] === start && pair[1] === end)) return;
+  runAction("/api/scan", { date, start, end }, $("window-search-feedback"));
+});
+
 $("pair-chrome").addEventListener("click", () => {
   if (pairing || !$("bridge-code").value) return;
   pairing = true;
@@ -576,17 +712,26 @@ $("clear-prepared").addEventListener("click", () => {
   runAction("/api/clear");
 });
 
-$("sign-in").addEventListener("click", async () => {
-  const portal = window.open("about:blank", "_blank");
-  if (portal) portal.opener = null;
-  try {
-    const result = await api("/api/sign-in", "POST", {});
-    if (portal) portal.location.replace(result.url);
-    else window.location.assign(result.url);
-  } catch (error) {
-    if (portal) portal.close();
-    showFeedback(error.message, true);
+$("sign-in").addEventListener("click", () => {
+  const button = $("sign-in");
+  const feedback = $("open-book-it-status");
+  button.disabled = true;
+  showFeedback("Opening Book it in Chrome…", false, feedback);
+  const requestId = crypto.randomUUID();
+  function finish(ok, message) {
+    clearTimeout(timer);
+    document.removeEventListener("hsg-book-it-open-result", onResult);
+    button.disabled = false;
+    showFeedback(ok ? "" : message, !ok, feedback);
+    if (ok) refresh();
   }
+  function onResult(event) {
+    if (event.detail?.requestId !== requestId) return;
+    finish(event.detail.ok === true, event.detail.message || "Chrome could not open Book it.");
+  }
+  const timer = setTimeout(() => finish(false, "Reload the HSG Book it extension in Chrome, then refresh this tab."), 10_000);
+  document.addEventListener("hsg-book-it-open-result", onResult);
+  document.dispatchEvent(new CustomEvent("hsg-book-it-open", { detail: { requestId } }));
 });
 
 $("record-form").addEventListener("submit", async (event) => {

@@ -9,5 +9,5 @@ export function needsSeatTypes(profile) {
 
 export function allowsSeat(profile, seat, seatType) {
   if (!seatTypeAllowed(profile.excludedTypes ?? [], seatType)) return false;
-  return !profile.seats.length || profile.fallback || seatRank(profile.seats, seat, seatType) >= 0;
+  return profile.fallback === true || seatRank(profile.seats, seat, seatType) >= 0;
 }

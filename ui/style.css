@@ -92,6 +92,8 @@ input[type="checkbox"] { width: 17px; height: 17px; padding: 0; margin: 3px 0 0;
 .sidebar .card { padding: 20px; }
 .status-heading { display: flex; align-items: start; justify-content: space-between; gap: 8px; }
 .status-message { color: #35493d; margin-top: 11px; font-size: .925rem; }
+#window-search { margin-top: 14px; }
+#window-search > p, #find-window { grid-column: 1 / -1; }
 #next-scan, #bookings-empty, #events-empty { margin-top: 10px; }
 #scan { margin-top: 16px; width: 100%; }
 .prepared { margin-top: 15px; padding: 12px; border: 1px solid #cfdfd3; border-radius: 8px; background: #f5f9f5; }

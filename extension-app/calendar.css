@@ -1,0 +1,159 @@
+/* Week calendar. Tokens only (styles.css); the study-window greens are tokens too. Shape and glyph carry meaning. */
+.week-calendar-host {
+  --wc-gutter: var(--s7);
+  display: grid;
+  gap: var(--s2);
+}
+
+.wc-days { display: none; }
+.week-calendar-host[data-narrow="true"] .wc-days { display: inline-flex; justify-self: start; max-width: 100%; overflow-x: auto; }
+.wc-days button { padding-inline: var(--s2); }
+
+.wc-scroll {
+  position: relative;
+  max-height: calc(100vh - 230px);
+  overflow: auto;
+  background: var(--bg);
+  border: 1px solid var(--separator);
+  border-radius: var(--r-panel);
+}
+.wc-scroll:focus { outline: none; }
+
+/* ---------- Header ---------- */
+.wc-head {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  background: var(--surface);
+  border-bottom: 1px solid var(--separator);
+}
+.wc-gutter { flex: 0 0 var(--wc-gutter); }
+.wc-dayhead {
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  gap: var(--s1);
+  align-content: start;
+  padding: var(--s2);
+  border-left: 1px solid var(--separator);
+}
+.wc-daytitle { display: flex; align-items: baseline; gap: var(--s1); }
+.wc-wd { color: var(--label-2); }
+.wc-dn { font-variant-numeric: tabular-nums; }
+.wc-dayhead[data-today="true"] .wc-wd,
+.wc-dayhead[data-today="true"] .wc-dn { color: var(--label); font-weight: 600; }
+.wc-today { font-weight: 600; color: var(--label); }
+.wc-dayhead[data-past="true"] .wc-daytitle { opacity: 0.7; }
+.wc-specific { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); }
+
+/* ---------- Grid ---------- */
+.wc-body { display: flex; padding-block: var(--s2); }
+.wc-hours { flex: 0 0 var(--wc-gutter); }
+.wc-hourlabel { position: relative; height: 44px; }
+.wc-hourlabel span {
+  position: absolute;
+  top: 0;
+  right: var(--s2);
+  transform: translateY(-50%);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  color: var(--label-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.wc-col {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  border-left: 1px solid var(--separator);
+  border-bottom: 1px solid var(--separator);
+  touch-action: pan-y; /* a drag scrolls on touch; a tap still creates a one-hour window */
+  user-select: none;
+}
+.wc-col[data-past="true"] { opacity: 0.7; }
+.wc-line { position: relative; height: 44px; border-top: 1px solid var(--separator); pointer-events: none; }
+.wc-line::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  border-top: 1px dashed var(--separator);
+  opacity: 0.5;
+}
+
+/* ---------- Blocks ---------- */
+.wc-block {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--s1);
+  padding: 2px var(--s1);
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: var(--r-control);
+  background: var(--fill-hover);
+  color: var(--label);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  text-align: left;
+}
+/* Study windows are green (owner, 9 Dec 2026): one date = dark green, every week = sage. Values: --study-* in styles.css. */
+.wc-block[data-repeat="date"] { background: var(--study-date); border-color: var(--study-date-border); color: var(--study-date-ink); }
+.wc-block[data-repeat="date"]:hover { background: var(--study-date-hover); }
+.wc-block[data-repeat="date"] .wc-glyph { stroke: var(--study-date-ink); }
+.wc-block[data-repeat="weekly"] { background: var(--study-week); border-color: var(--study-week-border); color: var(--study-week-ink); }
+.wc-block[data-repeat="weekly"]:hover { background: var(--study-week-hover); }
+.wc-block[data-repeat="weekly"] .wc-glyph { stroke: var(--study-week-ink); }
+.wc-block[aria-expanded="true"] { border-color: var(--label); }
+.wc-block[data-draft] { pointer-events: none; background: var(--fill-hover); border: 1px dashed var(--label-2); }
+.wc-time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wc-glyph {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-top: 2px;
+  fill: none;
+  stroke: var(--label-2);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---------- Editor ---------- */
+.wc-editor {
+  position: fixed;
+  z-index: 40;
+  display: grid;
+  gap: var(--s3);
+  width: 18rem;
+  max-width: calc(100vw - 2 * var(--s4));
+  padding: var(--s4);
+  background: var(--surface);
+  border-radius: var(--r-panel);
+  box-shadow: var(--shadow-pop);
+}
+.wc-times { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); }
+.wc-repeat { display: grid; gap: var(--s2); }
+.wc-editor .wc-radio input[type="radio"] {
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--label);
+}
+.wc-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); }
+.wc-spacer { flex: 1 1 auto; }
+
+/* ---------- Focus + motion ---------- */
+.week-calendar-host :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.week-calendar-host .wc-block:focus-visible { outline-offset: -2px; }
+.week-calendar-host .wc-block[data-repeat="date"]:focus-visible { outline-color: #ffffff; }
+@media (prefers-reduced-motion: reduce) {
+  .week-calendar-host *, .week-calendar-host *::before, .week-calendar-host *::after { transition: none !important; }
+}

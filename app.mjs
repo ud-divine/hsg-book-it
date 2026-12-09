@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { calendarFileName, notify, notifyPreparation } from './notifications.mjs';
 import { demoCandidates, withinLimits } from './planner.mjs';
 import { createQueue } from './live-queue.mjs';
-import { liveWindows } from './live-planner.mjs';
+import { automationAllowed, containingWindow, effectiveWindows, freeTimeRanges, inBookingHorizon,
+  releaseReached, validLiveSlot, verifiedReleaseTime, windowHasBooking, zurichClock } from './live-planner.mjs';
 import { allowsSeat, seatKey } from './seat-rules.mjs';
 
 const ROOT = fileURLToPath(new URL('.', import.meta.url));
@@ -16,16 +17,8 @@ const DATA = resolve(process.env.HSG_DATA_DIR || join(ROOT, 'data'));
 const CALENDAR = join(DATA, 'calendrier');
 const STATE = join(DATA, 'assistant.json');
 const BRIDGE_KEY = join(DATA, 'chrome-bridge.key');
-const PORTAL = 'https://businessplatform.unisg.ch/csp?id=wsd_search';
 const days = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
-const dateFormat = new Intl.DateTimeFormat('sv-SE', {
-  timeZone: 'Europe/Zurich', year: 'numeric', month: '2-digit', day: '2-digit',
-  hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-});
-const clock = () => {
-  const [date, time] = dateFormat.format(Date.now()).split(' ');
-  return { date, time };
-};
+const clock = () => zurichClock(Date.now());
 
 function addDays(date, count) {
   const day = new Date(date + 'T00:00:00Z');
@@ -105,6 +98,8 @@ function cleanSettings(value) {
     mode: value.mode,
     auto: value.auto === true,
     releaseTime: value.releaseTime,
+    releaseVerified: value.releaseVerified === true,
+    libraryAutomationAllowed: value.libraryAutomationAllowed === true,
   };
 }
 
@@ -116,11 +111,16 @@ const initial = {
       weekly: Object.fromEntries(days.map((day, i) => [day, i < 5 ? [['09:00', '12:00']] : []])),
       overrides: {},
     }],
-    auto: false, mode: 'demo', releaseTime: '00:00',
+    auto: false, mode: 'demo', releaseTime: '00:00', releaseVerified: false, libraryAutomationAllowed: false,
   },
   bookings: [], events: [], lastAuto: null, prepared: null,
 };
 let data = existsSync(STATE) ? JSON.parse(readFileSync(STATE, 'utf8')) : initial;
+data.settings.releaseVerified = data.settings.releaseVerified === true;
+data.settings.libraryAutomationAllowed = data.settings.libraryAutomationAllowed === true;
+if (data.prepared && !data.prepared.submissionAt && !automationAllowed(data.settings)) {
+  data.prepared.autoSubmit = false;
+}
 mkdirSync(DATA, { recursive: true });
 try {
   writeFileSync(BRIDGE_KEY, randomBytes(24).toString('base64url'), { flag: 'wx' });
@@ -147,6 +147,7 @@ const ownsDelivery = profileId => {
 const live = createQueue({
   read: () => data,
   clock,
+  recordScheduledAttempt: hsgSchedule => commit({ ...data, hsgSchedule }),
   status: text => { message = text; },
   requireInput,
   ready: slot => {
@@ -181,15 +182,18 @@ function profile() {
 function bookingsFor(source) {
   return data.bookings.filter(item => item.profileId === profile().id && item.source === source);
 }
+const hsgBookings = () => data.bookings.filter(item => item.source === 'hsg');
 
 function canSubmit(prepared) {
   return data.settings.mode === 'hsg' && prepared?.profileId === data.settings.activeProfileId
+    && automationAllowed(data.settings) && releaseReached(clock(), data.settings.releaseTime)
     && prepared.autoSubmit === true && profile().autoSubmit === true && !prepared.submissionAt;
 }
 
 const submissionWindowMs = 90_000;
 const slotFields = ['date', 'start', 'end', 'seat'];
 const sameSlot = (left, right) => slotFields.every(field => left[field] === right[field]);
+const referenceKey = value => /^WRES\d{4,20}$/i.test(value) ? value.toUpperCase() : value;
 
 function preparedPhase(prepared) {
   if (prepared.submissionIssue) return 'check';
@@ -201,15 +205,16 @@ function preparedPhase(prepared) {
 
 function claimSubmission(input) {
   const prepared = data.prepared;
-  if (!canSubmit(prepared) || prepared.id !== input?.id || !sameSlot(prepared, input)
+  if (!live.portalReady() || !canSubmit(prepared) || prepared.id !== input?.id || !sameSlot(prepared, input)
     || seatKey(prepared.seatType) !== seatKey(input.seatType)) {
     return { allowed: false };
   }
   const selected = profile();
   const matchesSeat = allowsSeat(selected, prepared.seat, prepared.seatType);
-  const matchesSchedule = liveWindows(selected, clock(), bookingsFor('hsg'), data.settings.releaseTime)
-    .some(slot => ['date', 'start', 'end'].every(field => slot[field] === prepared[field]));
-  if (!matchesSeat || !matchesSchedule) {
+  const existing = hsgBookings();
+  const matchesSchedule = validLiveSlot(selected, clock(), existing, verifiedReleaseTime(data.settings), prepared);
+  const window = containingWindow(selected, prepared);
+  if (!matchesSeat || !matchesSchedule || !window || windowHasBooking(window, existing)) {
     commit({ ...data, prepared: { ...prepared, autoSubmit: false } },
       'The selected slot no longer matches the saved preferences. Review it in Book it.');
     return { allowed: false };
@@ -240,16 +245,25 @@ function nextScan() {
 function state() {
   const { settings } = data;
   const active = settings.activeProfileId;
+  const saved = settings.mode === 'hsg' ? searchWindows() : null;
   return {
     settings,
     status: {
       message: live.outdated() ? 'Reload HSG Book it Assistant in Chrome to use your saved preferences.' : message || (settings.mode === 'hsg'
-        ? 'Pair the Chrome extension to search for Book it seats.'
+        ? 'Open Book it in Chrome to sign in or check the current session.'
         : 'Start a search to try the demo.'),
       connected: settings.mode === 'hsg' && live.connected(),
+      extensionUpdateRequired: settings.mode === 'hsg' && live.outdated(),
+      portal: settings.mode === 'hsg' ? live.portalStatus() : null,
       busy: busy || live.active(),
       mode: settings.mode,
       nextScan: nextScan(),
+      lastAttempt: settings.mode === 'hsg' ? live.lastAttempt() : null,
+      missedRelease: settings.mode === 'hsg' ? live.missedRelease() : null,
+      pauseReason: live.pauseReason(),
+      searchHorizon: saved ? Object.keys(saved).filter(date => inBookingHorizon(date, clock(), verifiedReleaseTime(settings))) : null,
+      searchWindows: saved,
+      searchCoverage: saved ? searchCoverage(saved) : null,
       candidates: settings.mode === 'demo' ? candidates : [],
       bridgeCode: settings.mode === 'hsg' ? bridgeCode : null,
       prepared: data.prepared?.profileId === active
@@ -258,6 +272,30 @@ function state() {
     bookings: data.bookings.filter(item => item.profileId === active),
     events: data.events.filter(event => event.profileId === active),
   };
+}
+
+function searchWindows() {
+  const { date } = clock();
+  const selected = profile();
+  return Object.fromEntries(Array.from({ length: 7 }, (_, offset) => {
+    const day = addDays(date, offset);
+    return [day, effectiveWindows(selected, day)];
+  }));
+}
+
+function searchCoverage(saved) {
+  const existing = hsgBookings();
+  return Object.fromEntries(Object.entries(saved).map(([date, windows]) => [date, windows.map(([start, end]) => {
+    const remaining = freeTimeRanges({ date, start, end }, existing);
+    const confirmed = [];
+    let cursor = start;
+    for (const [from, to] of remaining) {
+      if (cursor < from) confirmed.push([cursor, from]);
+      cursor = to;
+    }
+    if (cursor < end) confirmed.push([cursor, end]);
+    return { confirmed, remaining };
+  })]));
 }
 
 function commitDemo(requested, lastAuto = data.lastAuto) {
@@ -291,15 +329,19 @@ async function recordBooking(input, preparedId) {
   requireInput(isObject(input) && isDate(input.date) && isTime(input.start) && isTime(input.end)
     && input.start < input.end, 'Check the date and booking times.');
   const seat = cleanText(input.seat, 120, 'Seat ID');
-  const reference = input.id == null || input.id === '' ? '' : cleanText(input.id, 120, 'Book it reference');
-  const existing = bookingsFor('hsg');
-  const duplicate = existing.find(item => (reference && item.reference === reference)
-    || (item.date === input.date && item.start === input.start && item.end === input.end && item.seat === seat));
+  const reference = input.id == null || input.id === '' ? '' : referenceKey(cleanText(input.id, 120, 'Book it reference'));
+  const existing = hsgBookings();
+  const duplicate = existing.find(item => (reference && referenceKey(item.reference) === reference)
+    || (sameSlot(item, { ...input, seat }) && (!reference || !item.reference)));
   if (duplicate) {
     if (preparedId && data.prepared?.id === preparedId) {
-      commit({ ...data, prepared: null }, 'This confirmed booking is already in your list.');
+      const confirmed = { ...duplicate, date: input.date, start: input.start, end: input.end, seat, reference, preparedId };
+      commit({ ...data, prepared: null, bookings: data.bookings.map(item => item === duplicate ? confirmed : item) },
+        'This confirmation matches a booking already in the local HSG journal.');
+      const issues = await notify(confirmed, CALENDAR).catch(() => ['Could not update the local calendar file.']);
+      if (issues.length) commit({ ...data }, issues.join(' '));
     } else {
-      message = 'This booking is already in your list.';
+      message = 'This booking is already in the local HSG journal.';
     }
     return;
   }
@@ -314,7 +356,6 @@ async function recordBooking(input, preparedId) {
   const same = prepared?.profileId === booking.profileId && sameSlot(prepared, booking);
   commit({ ...data, prepared: same ? null : prepared, bookings: [booking, ...data.bookings] },
     preparedId ? 'Confirmed in Book it and added to your bookings.' : 'Book it booking added to your list.');
-  if (preparedId && same) live.afterConfirmation(prepared);
   const destinations = ownsDelivery(booking.profileId) ? integrationSettings : {};
   const issues = await notify(booking, CALENDAR, destinations).catch(() => [
     'The booking was saved. Calendar export or delivery failed.',
@@ -332,8 +373,8 @@ async function recordBooking(input, preparedId) {
 async function importConfirmation(input) {
   requireInput(isObject(input) && isId(input.id) && typeof input.reference === 'string'
     && /^WRES\d{4,20}$/i.test(input.reference), 'Invalid Book it booking reference.');
-  const imported = bookingsFor('hsg').find(item => item.preparedId === input.id);
-  if (imported && imported.reference === input.reference && sameSlot(imported, input)) {
+  const imported = hsgBookings().find(item => item.preparedId === input.id);
+  if (imported && referenceKey(imported.reference) === referenceKey(input.reference) && sameSlot(imported, input)) {
     return { ok: true };
   }
   const prepared = data.prepared;
@@ -406,18 +447,42 @@ async function serveBridge(request, response, url) {
   if (expected.length !== provided.length || !timingSafeEqual(expected, provided)) {
     return json(response, 403, { error: 'Invalid Chrome pairing code.' });
   }
+  if (request.method === 'GET' && path === '/api/bridge/preview') {
+    const { settings, prepared } = data;
+    requireInput(settings.mode === 'hsg', 'Switch to HSG Book it to check availability.');
+    requireInput(!busy && !live.active() && !prepared, 'Finish the current search or review before checking availability.');
+    const date = url.searchParams.get('date');
+    const start = url.searchParams.get('start');
+    const end = url.searchParams.get('end');
+    const selected = profile();
+    requireInput(isDate(date) && isTime(start) && isTime(end) && start < end
+      && effectiveWindows(selected, date).some(([from, to]) => from === start && to === end),
+      'Select the exact saved window on that date.');
+    const now = clock();
+    const releaseTime = verifiedReleaseTime(settings);
+    requireInput(inBookingHorizon(date, now, releaseTime), releaseTime
+      ? 'This date is outside the current verified release horizon. Availability is unknown.'
+      : 'The release time is unverified. Availability outside the five-day horizon is unknown.');
+    requireInput(validLiveSlot(selected, now, hsgBookings(), releaseTime, { date, start, end }),
+      'This exact interval is not eligible under the current time or known account limits.');
+    const { seats, fallback, excludedTypes } = selected;
+    requireInput(fallback || seats.length > 0, 'Add a preferred seat or allow alternate seats.');
+    return json(response, 200, { ok: true, bridgeVersion: 5,
+      preview: { date, start, end, seats, fallback, excludedTypes: excludedTypes ?? [] } });
+  }
   if (request.method === 'GET' && path === '/api/bridge/pair') {
     return json(response, 200, {
       ...live.poll(true, url.searchParams.get('version') === '3', url.searchParams.get('seatTypes') === '2'),
-      bridgeVersion: 4,
+      bridgeVersion: 5,
     });
   }
   if (request.method === 'GET' && path === '/api/bridge/next') {
-    const next = live.poll(busy, url.searchParams.get('version') === '3', url.searchParams.get('seatTypes') === '2');
+    const next = live.poll(busy, url.searchParams.get('version') === '3', url.searchParams.get('seatTypes') === '2',
+      url.searchParams.get('portal'));
     return json(response, 200, {
       ...next,
-      bridgeVersion: 4,
-      autoSubmit: !busy && !next.updateRequired && canSubmit(data.prepared),
+      bridgeVersion: 5,
+      autoSubmit: !busy && !next.updateRequired && live.portalReady() && canSubmit(data.prepared),
       submissionPhase: data.prepared ? preparedPhase(data.prepared) : null,
     });
   }
@@ -426,9 +491,9 @@ async function serveBridge(request, response, url) {
     if (busy) return json(response, 409, { error: 'The local assistant is processing another action.' });
     if (input?.status === 'prepared' && data.prepared?.id === input.id && data.prepared.seat === input.seat
       && seatKey(data.prepared.seatType) === seatKey(input.seatType)) {
-      return json(response, 200, { ok: true, autoSubmit: canSubmit(data.prepared) });
+      return json(response, 200, { ok: true, autoSubmit: live.portalReady() && canSubmit(data.prepared) });
     }
-    return json(response, 200, { ...live.result(input), autoSubmit: canSubmit(data.prepared) });
+    return json(response, 200, { ...live.result(input), autoSubmit: live.portalReady() && canSubmit(data.prepared) });
   }
   if (request.method === 'POST' && ['/api/bridge/submit', '/api/bridge/submit-issue'].includes(path)) {
     const input = await body(request);
@@ -456,25 +521,39 @@ async function change(request, path) {
       requireInput(!switching || (!live.active() && !data.prepared),
         'Finish the current search or dismiss the pending slot before switching profiles or modes.');
       const releaseChanged = settings.releaseTime !== data.settings.releaseTime;
+      if (releaseChanged && data.settings.releaseVerified) settings.releaseVerified = false;
       let prepared = data.prepared;
       const selected = settings.profiles.find(item => item.id === settings.activeProfileId);
       if (prepared && !prepared.submissionAt && !allowsSeat(selected, prepared.seat, prepared.seatType)) {
         live.skip(prepared);
         prepared = null;
       }
-      if (prepared?.autoSubmit && !prepared.submissionAt && !selected.autoSubmit) {
+      if (prepared?.autoSubmit && !prepared.submissionAt
+        && (!selected.autoSubmit || !automationAllowed(settings) || releaseChanged)) {
         prepared = { ...prepared, autoSubmit: false };
       }
       commit({ ...data, settings, prepared, lastAuto: releaseChanged ? null : data.lastAuto }, 'Preferences saved.');
+      if (!automationAllowed(settings) || releaseChanged) live.revokeAutomation();
       candidates = [];
       return state();
     }
-    case 'POST /api/sign-in':
-      return { url: PORTAL };
-    case 'POST /api/scan':
-      if (data.settings.mode === 'hsg') live.queue(true);
+    case 'POST /api/scan': {
+      const input = request.headers['transfer-encoding'] || Number(request.headers['content-length']) > 0
+        ? await body(request) : {};
+      requireInput(isObject(input), 'Select a saved search window.');
+      const targeted = Object.keys(input).length > 0;
+      if (targeted) {
+        const { date, start, end } = input;
+        requireInput(data.settings.mode === 'hsg' && Object.keys(input).length === 3
+          && isDate(date) && isTime(start) && isTime(end) && start < end,
+        'Select a date and saved search window in HSG mode.');
+        requireInput(effectiveWindows(profile(), date).some(([from, to]) => from === start && to === end),
+          'This window is not in the saved schedule for the selected date.');
+        live.queue(true, date, { start, end });
+      } else if (data.settings.mode === 'hsg') live.queue(true);
       else scanDemo();
       return state();
+    }
     case 'POST /api/clear':
       requireInput(data.settings.mode === 'hsg', 'Switch to HSG Book it to manage pending bookings.');
       if (data.prepared) {

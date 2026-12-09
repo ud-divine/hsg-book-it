@@ -1,0 +1,75 @@
+/* A09 map v2 (docs/library-map-v2). map.mjs fills #stage with five layers; seat colours come from the SVGs' own
+   generated <style> (docs/library-map-v2/lib.mjs seatCss). The values below repeat lib.mjs T.seat for the UI
+   (legend, inspector); test/extension-map-v2.test.mjs checks they match. Previous version: docs/library-map-v2/backup-v1-extension-2026-12-09/. */
+:root {
+  --seat-booked: #0A6CFF;
+  --seat-best: #146C33;
+  --seat-available: #2DC26B;
+  --seat-favourite: #F5B800;
+  --seat-plain: #8E8E93;
+  --seat-nonbookable: #E5E5EA;
+  --seat-hatch: #B9B9C0;
+  --seat-selected: #1D1D1F;
+}
+
+.stage-wrap {
+  min-width: 0;
+  min-height: 55vh;
+  overflow: auto;
+  container-type: inline-size;
+  padding: 10px;
+}
+.stage {
+  position: relative;
+  isolation: isolate;
+  width: calc(min(1100px, 100cqw) * var(--zoom, 1));
+  aspect-ratio: 1069.8 / 770.9; /* the 3D viewBox; styles.css repeats it in the fit-to-pane width rule */
+  margin: 0 auto;
+  overflow: clip; /* parked layers must not add scroll room (clip, unlike hidden, makes no inner scroller) */
+}
+
+.map-layer { position: absolute; inset: 0; contain: strict; pointer-events: none; }
+.map-layer > svg { display: block; width: 100%; height: 100%; }
+.map-layer.off { content-visibility: hidden; }
+
+/* 3D: only the floor areas and their labels take clicks */
+.map-layer .floor-hit { pointer-events: all; cursor: pointer; outline: none; }
+.map-layer .floor-label { pointer-events: bounding-box; cursor: pointer; }
+.map-layer.out .floor-hit, .map-layer.out .floor-label { pointer-events: none; }
+.map-layer .floor-hit:hover, .map-layer .floor-hit:focus-visible { fill: rgba(29, 29, 31, .05); }
+.map-layer .floor-hit:focus-visible { stroke: var(--seat-selected); stroke-width: 2; }
+
+/* Plans: the drawn floor keeps the plan open; empty stage space goes back to 3D */
+.map-plan svg { pointer-events: none; user-select: none; -webkit-user-select: none; }
+.map-plan:not(.out) svg > * { pointer-events: visiblePainted; }
+.map-plan:not(.out) .seat { pointer-events: bounding-box; cursor: pointer; outline: none; }
+.map-plan .seat:hover .top, .map-plan .seat.spot-active .top { stroke: var(--seat-selected); stroke-width: 1.2; }
+.map-plan .seat:focus-visible .top { stroke: var(--seat-selected); stroke-width: 2; }
+.map-plan .seat.is-selected .top { stroke-width: 1.8; }
+
+/* Favourite spots mode: a click adds or removes the desk; non-bookable desks cannot be favourites */
+[data-favourite-mode="true"] .map-plan:not(.out) .seat { cursor: copy; }
+[data-favourite-mode="true"] .map-plan:not(.out) .seat[data-bookable="false"] { cursor: not-allowed; }
+
+.map-hint { padding: 0 var(--s4) var(--s2); }
+
+/* Status fade (map.mjs seatOverlayState): never on my booking */
+.seat[data-dim="true"] { opacity: .35; }
+
+.desk-label {
+  position: absolute;
+  z-index: 6;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  white-space: nowrap;
+  color: var(--seat-selected);
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 2px #fff, 0 0 3px #fff, 1px 0 #fff, -1px 0 #fff, 0 1px #fff, 0 -1px #fff;
+}
+
+@media (prefers-contrast: more) {
+  .map-plan .seat .top { stroke-width: 1; }
+}
