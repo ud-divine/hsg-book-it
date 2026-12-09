@@ -10,6 +10,17 @@ Unpacked Chrome extension (Slice 1, A09 map, Checkpoint A read-only availability
 
 No Node server, launcher or pairing code is needed. Permissions: `storage` and `https://businessplatform.unisg.ch/*` (content script `portal-readonly.js` on `/csp*`).
 
+## Install from a release (to share with friends)
+
+This is an unofficial student tool, not made or supported by HSG.
+
+1. Download `book-it-extension-v<version>.zip` from the [latest release](https://github.com/ud-divine/hsg-book-it/releases/latest).
+2. Unzip it to a folder you keep, for example `Documents/book-it-extension`. Chrome runs the extension from that folder: deleting or moving it removes the extension or starts it empty.
+3. Open `chrome://extensions`, turn on **Developer mode** (top right), select **Load unpacked** and choose the unzipped `book-it-extension` folder.
+4. Pin **HSG Book it Assistant** and click it. Select **Open Book it** and sign in with your own HSG account.
+
+**Update:** download the new zip, unzip it over the same folder (replace the files), then click the reload arrow on the extension card in `chrome://extensions`. Your favourites, study windows and journal stay, because they live in your Chrome profile and not in the folder.
+
 ## How it works
 
 - **Seats** is the floor plan. The bar above it shows the next six days (the Book it horizon) and the selected day's study windows in time order.
