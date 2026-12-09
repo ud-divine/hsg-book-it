@@ -216,13 +216,7 @@ label.check { display: flex; align-items: center; gap: var(--s2); font-weight: 4
 }
 .wordmark { display: inline-flex; align-items: center; gap: var(--s2); font-weight: 650; text-decoration: none; justify-self: start; }
 .wordmark-place { font-weight: 400; color: var(--label-2); }
-.mark {
-  width: 16px;
-  height: 16px;
-  border: 1.5px solid var(--accent);
-  border-radius: 3px 3px 5px 3px;
-  background: linear-gradient(var(--accent), var(--accent)) 40% center / 1.5px 100% no-repeat;
-}
+.mark { display: block; width: 18px; height: 18px; }
 .tabs { display: flex; gap: var(--s1); }
 .tabs a {
   display: inline-flex;
