@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "HSG Book it Assistant",
+  "version": "0.1.0",
+  "description": "Keep local seat preferences, study windows and a booking journal.",
+  "minimum_chrome_version": "102",
+  "icons": { "128": "book.png" },
+  "action": { "default_title": "Open HSG Book it Assistant", "default_icon": "book.png" },
+  "background": { "service_worker": "worker.mjs", "type": "module" },
+  "permissions": ["storage"],
+  "host_permissions": ["https://businessplatform.unisg.ch/*"],
+  "content_scripts": [
+    {
+      "matches": ["https://businessplatform.unisg.ch/csp*"],
+      "js": ["portal-readonly.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'"
+  }
+}

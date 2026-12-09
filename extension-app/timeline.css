@@ -1,0 +1,21 @@
+/* Day timeline: 22px per hour (see PX_PER_HOUR in day-timeline.mjs). Tokens only. */
+.dt { position: relative; margin: var(--s2) 0; font-size: var(--fs-caption); line-height: var(--lh-caption); }
+.dt-line { position: absolute; left: 44px; right: 0; height: 1px; background: var(--separator); }
+.dt-hour { position: absolute; left: 0; width: 40px; transform: translateY(-50%); color: var(--label-2); text-align: right; }
+.dt-blocks { position: absolute; inset: 0 0 0 52px; }
+.dt-block { position: absolute; left: 0; right: 0; overflow: hidden; padding: 0 var(--s2); color: var(--label); }
+.dt-text { font-weight: 600; white-space: nowrap; }
+.dt-range { font-weight: 400; }
+/* Text contrast on the v2 colours: dark on green #2DC26B is 7.3:1; on blue #0A6CFF dark is 3.7:1, so that block uses white (4.6:1). */
+.dt-block[data-state="returned"] { background: var(--status-free); }
+.dt-block[data-state="not-returned"] { background: var(--status-not-listed); }
+.dt-block[data-state="mine"] { background: var(--status-mine); color: #fff; }
+.dt-block[data-state="unknown"] { background: var(--surface); outline: 1px dashed var(--label-3); outline-offset: -1px; }
+.dt-block[data-state="pending"] { background: var(--fill); }
+.dt-block[data-state="past"] { background: var(--bg); }
+.dt-study { position: absolute; left: 44px; width: 3px; border-radius: 2px; background: var(--accent); opacity: 0.45; }
+.dt-study.is-selected { opacity: 1; }
+.dt-mine { position: absolute; left: 52px; right: 0; outline: 1px solid var(--label); outline-offset: -1px; pointer-events: none; }
+.dt-now { position: absolute; left: 44px; right: 0; height: 1px; background: var(--label); }
+.dt-now::before { content: ""; position: absolute; left: -3px; top: -2px; width: 5px; height: 5px; border-radius: 50%; background: var(--label); }
+@media (prefers-reduced-motion: reduce) { .dt, .dt * { transition: none !important; animation: none !important; } }

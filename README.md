@@ -2,6 +2,19 @@
 
 Cette version Windows utilise une extension Chrome locale pour chercher et réserver une place à la bibliothèque A09 selon tes préférences. L’interface et l’extension sont en anglais. Le mode **Search and book matching seats automatically** permet à l’extension d’envoyer les réservations pour ton profil uniquement si les conditions de vérification ci-dessous sont remplies. L’assistant attend le statut **Confirmed** dans Book it avant d’ajouter la réservation et de déclencher les intégrations configurées.
 
+## Nouvelle extension autonome (essai)
+
+Le dossier `extension-app` contient une nouvelle extension Chrome qui fonctionne seule : pas de lanceur, pas de Node.js, pas de code de jumelage. Elle garde tes plages d’étude, tes places préférées et un journal local, affiche le plan de la bibliothèque A09 et lit les places libres dans Book it. Elle ne réserve rien : tu réserves toujours toi-même dans Book it.
+
+1. Utilise un profil Chrome sans l’ancienne extension : un profil séparé garde l’ancienne et la nouvelle à part. Ouvre `chrome://extensions/` dans ce profil et active **Mode développeur**.
+2. Clique sur **Charger l’extension non empaquetée** et sélectionne le dossier `extension-app`.
+3. Épingle **HSG Book it Assistant**, puis clique dessus. Book it s’ouvre dans un onglet en arrière-plan. La première fois, ou si ta session HSG a expiré, clique sur **Sign in to Book it** et connecte-toi dans cet onglet.
+4. Pour reprendre tes données, fais une copie de `data/assistant.json`. Dans **Settings → Import from the old assistant**, choisis cette copie.
+
+Les données restent dans ce profil Chrome. Chrome ne les synchronise pas, et désinstaller l’extension les efface.
+
+**Retour en arrière.** Désactive la nouvelle extension dans `chrome://extensions/`. L’ancienne extension, le lanceur et le dossier `data` restent inchangés. La nouvelle extension n’écrit jamais dans l’ancien dossier.
+
 ## Ouvrir l’application
 
 1. Extrais l’archive dans un dossier sur ton ordinateur.

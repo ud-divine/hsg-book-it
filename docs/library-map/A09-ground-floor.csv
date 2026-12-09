@@ -1,0 +1,207 @@
+spot_id,external_id,floor_label,approx_x,approx_y,shape,bookable,furniture_type,source
+001-EG-A09,60e3a80f87e3e2507bf0eca40cbb3551,A 09-00.EG,185.5,510.2,nonbookable,false,Non-bookable,official_map
+002-EG-A09,ece3a80f87e3e2507bf0eca40cbb354e,A 09-00.EG,185.5,530.6,nonbookable,false,Non-bookable,official_map
+003-EG-A09,0fd3680f87e3e2507bf0eca40cbb3517,A 09-00.EG,196.3,560.3,nonbookable,false,Non-bookable,official_map
+004-EG-A09,8bd3680f87e3e2507bf0eca40cbb3515,A 09-00.EG,169.5,560.3,nonbookable,false,Non-bookable,official_map
+005-EG-A09,0bd3e40f87e3e2507bf0eca40cbb359a,A 09-00.EG,150.5,531.2,nonbookable,false,Non-bookable,official_map
+006-EG-A09,0bd3680f87e3e2507bf0eca40cbb3513,A 09-00.EG,150.5,504.4,nonbookable,false,Non-bookable,official_map
+007-EG-A09,7fd3680f87e3e2507bf0eca40cbb35b2,A 09-00.EG,150.3,393.1,table,true,Long wooden table,official_map
+008-EG-A09,f8e3a80f87e3e2507bf0eca40cbb3560,A 09-00.EG,150.8,371.6,table,true,Grey wooden table,official_map
+009-EG-A09,ffd3680f87e3e2507bf0eca40cbb35b4,A 09-00.EG,150.3,350.5,table,true,Long wooden table,official_map
+010-EG-A09,fce3a80f87e3e2507bf0eca40cbb35ab,A 09-00.EG,191.7,362.1,table,true,Grey wooden table,official_map
+011-EG-A09,7ce3a80f87e3e2507bf0eca40cbb35a9,A 09-00.EG,208.2,362.1,table,true,Grey wooden table,official_map
+012-EG-A09,f8e3a80f87e3e2507bf0eca40cbb35a7,A 09-00.EG,224.8,362.1,table,true,Grey wooden table,official_map
+013-EG-A09,78e3a80f87e3e2507bf0eca40cbb35a5,A 09-00.EG,241.3,362.1,table,true,Grey wooden table,official_map
+014-EG-A09,c5e3a80f87e3e2507bf0eca40cbb35b4,A 09-00.EG,239.1,346.4,table,true,Grey wooden table,official_map
+015-EG-A09,74e3a80f87e3e2507bf0eca40cbb35b2,A 09-00.EG,222.6,346.4,table,true,Grey wooden table,official_map
+016-EG-A09,f0e3a80f87e3e2507bf0eca40cbb35b0,A 09-00.EG,206.1,346.4,table,true,Grey wooden table,official_map
+017-EG-A09,70e3a80f87e3e2507bf0eca40cbb35ae,A 09-00.EG,189.5,346.4,table,true,Grey wooden table,official_map
+018-EG-A09,38e3a80f87e3e2507bf0eca40cbb358e,A 09-00.EG,191.7,313.1,table,true,Grey wooden table,official_map
+019-EG-A09,b4e3a80f87e3e2507bf0eca40cbb358c,A 09-00.EG,208.2,313.1,table,true,Grey wooden table,official_map
+020-EG-A09,34e3a80f87e3e2507bf0eca40cbb358a,A 09-00.EG,224.8,313.1,table,true,Grey wooden table,official_map
+021-EG-A09,b0e3a80f87e3e2507bf0eca40cbb3588,A 09-00.EG,241.3,313.1,table,true,Grey wooden table,official_map
+022-EG-A09,f4e3a80f87e3e2507bf0eca40cbb35a3,A 09-00.EG,239.2,297.5,table,true,Grey wooden table,official_map
+023-EG-A09,74e3a80f87e3e2507bf0eca40cbb35a1,A 09-00.EG,222.6,297.5,table,true,Grey wooden table,official_map
+024-EG-A09,3ce3a80f87e3e2507bf0eca40cbb3592,A 09-00.EG,206.1,297.5,table,true,Grey wooden table,official_map
+025-EG-A09,b8e3a80f87e3e2507bf0eca40cbb3590,A 09-00.EG,189.5,297.5,table,true,Grey wooden table,official_map
+026-EG-A09,00e3680f87e3e2507bf0eca40cbb35e7,A 09-00.EG,150.3,292.9,table,true,Long wooden table,official_map
+027-EG-A09,48e3680f87e3e2507bf0eca40cbb35bf,A 09-00.EG,150.3,270.8,table,true,Long wooden table,official_map
+028-EG-A09,c4e3680f87e3e2507bf0eca40cbb35bd,A 09-00.EG,150.3,248.8,table,true,Long wooden table,official_map
+029-EG-A09,44e3680f87e3e2507bf0eca40cbb35bb,A 09-00.EG,150.3,226.7,table,true,Long wooden table,official_map
+030-EG-A09,c0e3680f87e3e2507bf0eca40cbb35b9,A 09-00.EG,150.3,204.7,table,true,Long wooden table,official_map
+031-EG-A09,73d3680f87e3e2507bf0eca40cbb35b7,A 09-00.EG,150.3,182.6,table,true,Long wooden table,official_map
+032-EG-A09,64e3a80f87e3e2507bf0eca40cbb355a,A 09-00.EG,190.3,131.9,table,true,Grey wooden table,official_map
+033-EG-A09,e4e3a80f87e3e2507bf0eca40cbb355c,A 09-00.EG,190.3,148.4,table,true,Grey wooden table,official_map
+034-EG-A09,68e3a80f87e3e2507bf0eca40cbb355e,A 09-00.EG,190.3,165,table,true,Grey wooden table,official_map
+035-EG-A09,e0e3a80f87e3e2507bf0eca40cbb3558,A 09-00.EG,206,162.8,table,true,Grey wooden table,official_map
+036-EG-A09,60e3a80f87e3e2507bf0eca40cbb3556,A 09-00.EG,206,146.3,table,true,Grey wooden table,official_map
+037-EG-A09,ece3a80f87e3e2507bf0eca40cbb3553,A 09-00.EG,206,129.8,table,true,Grey wooden table,official_map
+038-EG-A09,04e3680f87e3e2507bf0eca40cbb35eb,A 09-00.EG,184.1,99.9,table,true,Long wooden table,official_map
+039-EG-A09,80e3680f87e3e2507bf0eca40cbb35e9,A 09-00.EG,206.1,99.9,table,true,Long wooden table,official_map
+040-EG-A09,68e3a80f87e3e2507bf0eca40cbb3548,A 09-00.EG,236.3,102,nonbookable,false,Non-bookable,official_map
+041-EG-A09,a4e3a80f87e3e2507bf0eca40cbb3546,A 09-00.EG,259.7,102,nonbookable,false,Non-bookable,official_map
+042-EG-A09,00e3680f87e3e2507bf0eca40cbb35ee,A 09-00.EG,416.4,98,nonbookable,false,Non-bookable,official_map
+043-EG-A09,c0e3680f87e3e2507bf0eca40cbb35f0,A 09-00.EG,430.6,98,nonbookable,false,Non-bookable,official_map
+044-EG-A09,44e3680f87e3e2507bf0eca40cbb35f2,A 09-00.EG,444.8,98,nonbookable,false,Non-bookable,official_map
+045-EG-A09,c4e3680f87e3e2507bf0eca40cbb35f4,A 09-00.EG,459,98,nonbookable,false,Non-bookable,official_map
+046-EG-A09,48e3680f87e3e2507bf0eca40cbb35f6,A 09-00.EG,473.1,98,nonbookable,false,Non-bookable,official_map
+047-EG-A09,c8e3680f87e3e2507bf0eca40cbb35f8,A 09-00.EG,487.3,98,nonbookable,false,Non-bookable,official_map
+048-EG-A09,4ce3680f87e3e2507bf0eca40cbb35fa,A 09-00.EG,501.5,98,nonbookable,false,Non-bookable,official_map
+049-EG-A09,cce3680f87e3e2507bf0eca40cbb35fc,A 09-00.EG,515.7,98,nonbookable,false,Non-bookable,official_map
+050-EG-A09,50e3680f87e3e2507bf0eca40cbb35ff,A 09-00.EG,534.6,98,nonbookable,false,Non-bookable,official_map
+051-EG-A09,d0e3a80f87e3e2507bf0eca40cbb3501,A 09-00.EG,548.7,98,nonbookable,false,Non-bookable,official_map
+052-EG-A09,54e3a80f87e3e2507bf0eca40cbb3503,A 09-00.EG,562.9,98,nonbookable,false,Non-bookable,official_map
+053-EG-A09,d4e3a80f87e3e2507bf0eca40cbb3505,A 09-00.EG,577.1,98,nonbookable,false,Non-bookable,official_map
+054-EG-A09,58e3a80f87e3e2507bf0eca40cbb3507,A 09-00.EG,591.3,98,nonbookable,false,Non-bookable,official_map
+055-EG-A09,d8e3a80f87e3e2507bf0eca40cbb3509,A 09-00.EG,605.4,98,nonbookable,false,Non-bookable,official_map
+056-EG-A09,14e3a80f87e3e2507bf0eca40cbb3518,A 09-00.EG,619.6,98,nonbookable,false,Non-bookable,official_map
+057-EG-A09,94e3a80f87e3e2507bf0eca40cbb351a,A 09-00.EG,633.8,98,nonbookable,false,Non-bookable,official_map
+058-EG-A09,6ee32c0f87e3e2507bf0eca40cbb3572,A 09-00.EG,619.5,130.9,table,true,Grey wooden table,official_map
+059-EG-A09,eee32c0f87e3e2507bf0eca40cbb3574,A 09-00.EG,619.5,147.5,table,true,Grey wooden table,official_map
+060-EG-A09,62e32c0f87e3e2507bf0eca40cbb3577,A 09-00.EG,619.5,164,table,true,Grey wooden table,official_map
+061-EG-A09,e6e32c0f87e3e2507bf0eca40cbb357d,A 09-00.EG,603.9,166.1,table,true,Grey wooden table,official_map
+062-EG-A09,66e32c0f87e3e2507bf0eca40cbb357b,A 09-00.EG,603.9,149.6,table,true,Grey wooden table,official_map
+063-EG-A09,e2e32c0f87e3e2507bf0eca40cbb3579,A 09-00.EG,603.9,133.1,table,true,Grey wooden table,official_map
+064-EG-A09,e2e32c0f87e3e2507bf0eca40cbb354d,A 09-00.EG,575.4,130.9,table,true,Grey wooden table,official_map
+065-EG-A09,66e32c0f87e3e2507bf0eca40cbb354f,A 09-00.EG,575.4,147.5,table,true,Grey wooden table,official_map
+066-EG-A09,e6e32c0f87e3e2507bf0eca40cbb3551,A 09-00.EG,575.4,164,table,true,Grey wooden table,official_map
+067-EG-A09,eae32c0f87e3e2507bf0eca40cbb3570,A 09-00.EG,559.8,166.1,table,true,Grey wooden table,official_map
+068-EG-A09,6ae32c0f87e3e2507bf0eca40cbb356e,A 09-00.EG,559.8,149.6,table,true,Grey wooden table,official_map
+069-EG-A09,e6e32c0f87e3e2507bf0eca40cbb356c,A 09-00.EG,559.8,133.1,table,true,Grey wooden table,official_map
+070-EG-A09,d6e32c0f87e3e2507bf0eca40cbb3540,A 09-00.EG,531.3,130.9,table,true,Grey wooden table,official_map
+071-EG-A09,5ae32c0f87e3e2507bf0eca40cbb3542,A 09-00.EG,531.3,147.5,table,true,Grey wooden table,official_map
+072-EG-A09,dae32c0f87e3e2507bf0eca40cbb3544,A 09-00.EG,531.3,164,table,true,Grey wooden table,official_map
+073-EG-A09,52e32c0f87e3e2507bf0eca40cbb354b,A 09-00.EG,515.7,166.1,table,true,Grey wooden table,official_map
+074-EG-A09,dee32c0f87e3e2507bf0eca40cbb3548,A 09-00.EG,515.7,149.6,table,true,Grey wooden table,official_map
+075-EG-A09,5ee32c0f87e3e2507bf0eca40cbb3546,A 09-00.EG,515.7,133.1,table,true,Grey wooden table,official_map
+076-EG-A09,16e32c0f87e3e2507bf0eca40cbb3527,A 09-00.EG,487.2,130.9,table,true,Grey wooden table,official_map
+077-EG-A09,96e32c0f87e3e2507bf0eca40cbb3529,A 09-00.EG,487.2,147.5,table,true,Grey wooden table,official_map
+078-EG-A09,1ae32c0f87e3e2507bf0eca40cbb352b,A 09-00.EG,487.2,164,table,true,Grey wooden table,official_map
+079-EG-A09,56e32c0f87e3e2507bf0eca40cbb353e,A 09-00.EG,471.6,166.1,table,true,Grey wooden table,official_map
+080-EG-A09,d2e32c0f87e3e2507bf0eca40cbb353c,A 09-00.EG,471.6,149.6,table,true,Grey wooden table,official_map
+081-EG-A09,52e32c0f87e3e2507bf0eca40cbb353a,A 09-00.EG,471.6,133.1,table,true,Grey wooden table,official_map
+082-EG-A09,8ae32c0f87e3e2507bf0eca40cbb3501,A 09-00.EG,444.4,130.2,table,true,Grey wooden table,official_map
+083-EG-A09,0ee32c0f87e3e2507bf0eca40cbb3503,A 09-00.EG,444.4,146.8,table,true,Grey wooden table,official_map
+084-EG-A09,8ee32c0f87e3e2507bf0eca40cbb3505,A 09-00.EG,444.3,163.3,table,true,Grey wooden table,official_map
+085-EG-A09,92e32c0f87e3e2507bf0eca40cbb3525,A 09-00.EG,428.7,165.4,table,true,Grey wooden table,official_map
+086-EG-A09,12e32c0f87e3e2507bf0eca40cbb3523,A 09-00.EG,428.7,148.9,table,true,Grey wooden table,official_map
+087-EG-A09,12e32c0f87e3e2507bf0eca40cbb3508,A 09-00.EG,428.7,132.4,table,true,Grey wooden table,official_map
+088-EG-A09,0ae3e80f87e3e2507bf0eca40cbb35ff,A 09-00.EG,503.6,204.9,table,true,Grey wooden table,official_map
+089-EG-A09,86e3e80f87e3e2507bf0eca40cbb35fd,A 09-00.EG,503.6,220.7,table,true,Grey wooden table,official_map
+090-EG-A09,4ee3e80f87e3e2507bf0eca40cbb35ee,A 09-00.EG,503.6,236.4,table,true,Grey wooden table,official_map
+091-EG-A09,cae3e80f87e3e2507bf0eca40cbb35ec,A 09-00.EG,503.6,252.2,table,true,Grey wooden table,official_map
+092-EG-A09,4ae3e80f87e3e2507bf0eca40cbb35ea,A 09-00.EG,503.6,267.9,table,true,Grey wooden table,official_map
+093-EG-A09,c6e3e80f87e3e2507bf0eca40cbb35e8,A 09-00.EG,519.2,265.8,table,true,Grey wooden table,official_map
+094-EG-A09,46e3e80f87e3e2507bf0eca40cbb35e6,A 09-00.EG,519.2,250,table,true,Grey wooden table,official_map
+095-EG-A09,c2e3e80f87e3e2507bf0eca40cbb35e4,A 09-00.EG,519.2,234.3,table,true,Grey wooden table,official_map
+096-EG-A09,c2e3e80f87e3e2507bf0eca40cbb35c9,A 09-00.EG,519.2,218.5,table,true,Grey wooden table,official_map
+097-EG-A09,42e3e80f87e3e2507bf0eca40cbb35c7,A 09-00.EG,519.2,202.8,table,true,Grey wooden table,official_map
+098-EG-A09,cee3e80f87e3e2507bf0eca40cbb35c4,A 09-00.EG,551.6,204.9,table,true,Grey wooden table,official_map
+099-EG-A09,4ee3e80f87e3e2507bf0eca40cbb35c2,A 09-00.EG,551.6,220.7,table,true,Grey wooden table,official_map
+100-EG-A09,cae3e80f87e3e2507bf0eca40cbb35c0,A 09-00.EG,551.6,236.4,table,true,Grey wooden table,official_map
+101-EG-A09,79e3e80f87e3e2507bf0eca40cbb35be,A 09-00.EG,551.6,252.2,table,true,Grey wooden table,official_map
+102-EG-A09,31e3e80f87e3e2507bf0eca40cbb35b0,A 09-00.EG,551.6,267.9,table,true,Grey wooden table,official_map
+103-EG-A09,bde3e80f87e3e2507bf0eca40cbb35ad,A 09-00.EG,567.3,265.8,table,true,Grey wooden table,official_map
+104-EG-A09,3de3e80f87e3e2507bf0eca40cbb35ab,A 09-00.EG,567.3,250,table,true,Grey wooden table,official_map
+105-EG-A09,b9e3e80f87e3e2507bf0eca40cbb35a9,A 09-00.EG,567.3,234.3,table,true,Grey wooden table,official_map
+106-EG-A09,39e3e80f87e3e2507bf0eca40cbb35a7,A 09-00.EG,567.3,218.5,table,true,Grey wooden table,official_map
+107-EG-A09,b5e3e80f87e3e2507bf0eca40cbb35a5,A 09-00.EG,567.3,202.8,table,true,Grey wooden table,official_map
+108-EG-A09,6ce3a80f87e3e2507bf0eca40cbb354c,A 09-00.EG,826.5,156.1,nonbookable,false,Non-bookable,official_map
+109-EG-A09,e8e3a80f87e3e2507bf0eca40cbb354a,A 09-00.EG,826.9,136,nonbookable,false,Non-bookable,official_map
+110-EG-A09,58e3a80f87e3e2507bf0eca40cbb353e,A 09-00.EG,801.7,100.8,table,true,Highback sofa,official_map
+111-EG-A09,8fd3680f87e3e2507bf0eca40cbb3519,A 09-00.EG,834.7,100,nonbookable,false,Non-bookable,official_map
+112-EG-A09,03d3680f87e3e2507bf0eca40cbb351c,A 09-00.EG,861.5,100,nonbookable,false,Non-bookable,official_map
+113-EG-A09,83d3680f87e3e2507bf0eca40cbb351e,A 09-00.EG,875.9,133.8,nonbookable,false,Non-bookable,official_map
+114-EG-A09,07d3680f87e3e2507bf0eca40cbb3520,A 09-00.EG,875.9,160.6,nonbookable,false,Non-bookable,official_map
+115-EG-A09,fbd3680f87e3e2507bf0eca40cbb35b0,A 09-00.EG,808,475.1,table,true,Long wooden table,official_map
+116-EG-A09,f7d3680f87e3e2507bf0eca40cbb35ac,A 09-00.EG,829.3,475.1,table,true,Long wooden table,official_map
+117-EG-A09,f3d3680f87e3e2507bf0eca40cbb35a8,A 09-00.EG,850.5,475.1,table,true,Long wooden table,official_map
+118-EG-A09,ffd3680f87e3e2507bf0eca40cbb35a3,A 09-00.EG,871.8,475.1,table,true,Long wooden table,official_map
+119-EG-A09,3fd3680f87e3e2507bf0eca40cbb35a1,A 09-00.EG,873.4,489.8,table,true,Long wooden table,official_map
+120-EG-A09,73d3680f87e3e2507bf0eca40cbb35a6,A 09-00.EG,852.1,489.8,table,true,Long wooden table,official_map
+121-EG-A09,77d3680f87e3e2507bf0eca40cbb35aa,A 09-00.EG,830.9,489.8,table,true,Long wooden table,official_map
+122-EG-A09,7bd3680f87e3e2507bf0eca40cbb35ae,A 09-00.EG,809.6,489.8,table,true,Long wooden table,official_map
+123-EG-A09,75e3e80f87e3e2507bf0eca40cbb3573,A 09-00.EG,630.9,428.9,table,true,Grey wooden table,official_map
+124-EG-A09,f5e3e80f87e3e2507bf0eca40cbb3575,A 09-00.EG,630.9,410,table,true,Grey wooden table,official_map
+125-EG-A09,79e3e80f87e3e2507bf0eca40cbb3577,A 09-00.EG,630.9,391.1,table,true,Grey wooden table,official_map
+126-EG-A09,f9e3e80f87e3e2507bf0eca40cbb3579,A 09-00.EG,630.9,351.8,table,true,Grey wooden table,official_map
+127-EG-A09,7de3e80f87e3e2507bf0eca40cbb357b,A 09-00.EG,630.9,332.9,table,true,Grey wooden table,official_map
+128-EG-A09,fde3e80f87e3e2507bf0eca40cbb357d,A 09-00.EG,630.9,314,table,true,Grey wooden table,official_map
+129-EG-A09,65e3e80f87e3e2507bf0eca40cbb3547,A 09-00.EG,600.4,294.6,table,true,Grey wooden table,official_map
+130-EG-A09,e1e3e80f87e3e2507bf0eca40cbb3545,A 09-00.EG,581.5,294.6,table,true,Grey wooden table,official_map
+131-EG-A09,61e3e80f87e3e2507bf0eca40cbb3543,A 09-00.EG,562.6,294.6,table,true,Grey wooden table,official_map
+132-EG-A09,29e3e80f87e3e2507bf0eca40cbb3534,A 09-00.EG,543.7,294.6,table,true,Grey wooden table,official_map
+133-EG-A09,a5e3e80f87e3e2507bf0eca40cbb3532,A 09-00.EG,501.2,294.4,table,true,Grey wooden table,official_map
+134-EG-A09,25e3e80f87e3e2507bf0eca40cbb3530,A 09-00.EG,482.3,294.4,table,true,Grey wooden table,official_map
+135-EG-A09,a1e3e80f87e3e2507bf0eca40cbb352e,A 09-00.EG,463.4,294.4,table,true,Grey wooden table,official_map
+136-EG-A09,11e3e80f87e3e2507bf0eca40cbb352c,A 09-00.EG,444.5,294.4,table,true,Grey wooden table,official_map
+137-EG-A09,49e3a80f87e3e2507bf0eca40cbb35b6,A 09-00.EG,417.3,316.6,table,true,Grey wooden table,official_map
+138-EG-A09,49e3a80f87e3e2507bf0eca40cbb35d1,A 09-00.EG,417.3,335.5,table,true,Grey wooden table,official_map
+139-EG-A09,c9e3a80f87e3e2507bf0eca40cbb35d3,A 09-00.EG,417.3,354.4,table,true,Grey wooden table,official_map
+140-EG-A09,4de3a80f87e3e2507bf0eca40cbb35d5,A 09-00.EG,417.3,393.7,table,true,Grey wooden table,official_map
+141-EG-A09,cde3a80f87e3e2507bf0eca40cbb35d7,A 09-00.EG,417.3,412.6,table,true,Grey wooden table,official_map
+142-EG-A09,41e3a80f87e3e2507bf0eca40cbb35da,A 09-00.EG,417.3,431.5,table,true,Grey wooden table,official_map
+143-EG-A09,75e3e80f87e3e2507bf0eca40cbb3558,A 09-00.EG,447.1,453.4,table,true,Grey wooden table,official_map
+144-EG-A09,e1e3e80f87e3e2507bf0eca40cbb3556,A 09-00.EG,466,453.4,table,true,Grey wooden table,official_map
+145-EG-A09,61e3e80f87e3e2507bf0eca40cbb3554,A 09-00.EG,484.9,453.4,table,true,Grey wooden table,official_map
+146-EG-A09,ede3e80f87e3e2507bf0eca40cbb3551,A 09-00.EG,503.8,453.4,table,true,Grey wooden table,official_map
+147-EG-A09,6de3e80f87e3e2507bf0eca40cbb354f,A 09-00.EG,546.3,453.6,table,true,Grey wooden table,official_map
+148-EG-A09,e9e3e80f87e3e2507bf0eca40cbb354d,A 09-00.EG,565.2,453.6,table,true,Grey wooden table,official_map
+149-EG-A09,69e3e80f87e3e2507bf0eca40cbb354b,A 09-00.EG,584.1,453.6,table,true,Grey wooden table,official_map
+150-EG-A09,e5e3e80f87e3e2507bf0eca40cbb3549,A 09-00.EG,603,453.6,table,true,Grey wooden table,official_map
+151-EG-A09,d1e3e80f87e3e2507bf0eca40cbb3519,A 09-00.EG,528.7,429.2,table,true,Grey wooden table,official_map
+152-EG-A09,55e3e80f87e3e2507bf0eca40cbb351b,A 09-00.EG,531.9,412.8,table,true,Grey wooden table,official_map
+153-EG-A09,9de3e80f87e3e2507bf0eca40cbb3529,A 09-00.EG,515.5,409.6,table,true,Grey wooden table,official_map
+154-EG-A09,51e3e80f87e3e2507bf0eca40cbb3517,A 09-00.EG,512.3,426,table,true,Grey wooden table,official_map
+155-EG-A09,d9e3e80f87e3e2507bf0eca40cbb3510,A 09-00.EG,460.8,429.2,table,true,Grey wooden table,official_map
+156-EG-A09,59e3e80f87e3e2507bf0eca40cbb350e,A 09-00.EG,444.4,426,table,true,Grey wooden table,official_map
+157-EG-A09,dde3e80f87e3e2507bf0eca40cbb3514,A 09-00.EG,447.6,409.6,table,true,Grey wooden table,official_map
+158-EG-A09,5de3e80f87e3e2507bf0eca40cbb3512,A 09-00.EG,464,412.8,table,true,Grey wooden table,official_map
+159-EG-A09,51e3e80f87e3e2507bf0eca40cbb3506,A 09-00.EG,470.6,385,table,true,Grey wooden table,official_map
+160-EG-A09,d1e3e80f87e3e2507bf0eca40cbb3508,A 09-00.EG,486.9,388.3,table,true,Grey wooden table,official_map
+161-EG-A09,55e3e80f87e3e2507bf0eca40cbb350a,A 09-00.EG,490.2,371.9,table,true,Grey wooden table,official_map
+162-EG-A09,d5e3e80f87e3e2507bf0eca40cbb350c,A 09-00.EG,473.8,368.7,table,true,Grey wooden table,official_map
+163-EG-A09,c1e3a80f87e3e2507bf0eca40cbb35dc,A 09-00.EG,444.8,337.6,table,true,Grey wooden table,official_map
+164-EG-A09,01e3a80f87e3e2507bf0eca40cbb35ef,A 09-00.EG,448.1,321.2,table,true,Grey wooden table,official_map
+165-EG-A09,8de3a80f87e3e2507bf0eca40cbb35ec,A 09-00.EG,464.4,324.4,table,true,Grey wooden table,official_map
+166-EG-A09,0de3a80f87e3e2507bf0eca40cbb35ea,A 09-00.EG,461.2,340.8,table,true,Grey wooden table,official_map
+167-EG-A09,81e3a80f87e3e2507bf0eca40cbb35f1,A 09-00.EG,504.7,337.6,table,true,Grey wooden table,official_map
+168-EG-A09,dde3e80f87e3e2507bf0eca40cbb3503,A 09-00.EG,507.9,321.2,table,true,Grey wooden table,official_map
+169-EG-A09,85e3a80f87e3e2507bf0eca40cbb35f5,A 09-00.EG,524.3,324.4,table,true,Grey wooden table,official_map
+170-EG-A09,05e3a80f87e3e2507bf0eca40cbb35f3,A 09-00.EG,521.1,340.8,table,true,Grey wooden table,official_map
+171-EG-A09,afd3680f87e3e2507bf0eca40cbb3570,A 09-00.EG,577,321.1,box,true,Moss green honeycomb,official_map
+172-EG-A09,23d3680f87e3e2507bf0eca40cbb3573,A 09-00.EG,600.7,321.1,box,true,Moss green honeycomb,official_map
+173-EG-A09,2fd3680f87e3e2507bf0eca40cbb356e,A 09-00.EG,589.2,336.8,box,true,Moss green honeycomb,official_map
+174-EG-A09,23d3680f87e3e2507bf0eca40cbb358e,A 09-00.EG,565.3,336.8,box,true,Moss green honeycomb,official_map
+175-EG-A09,27d3680f87e3e2507bf0eca40cbb3592,A 09-00.EG,584,364.9,box,true,Moss green honeycomb,official_map
+176-EG-A09,a7d3680f87e3e2507bf0eca40cbb3594,A 09-00.EG,607.7,364.9,box,true,Moss green honeycomb,official_map
+177-EG-A09,a3d3680f87e3e2507bf0eca40cbb3590,A 09-00.EG,596.2,380.6,box,true,Moss green honeycomb,official_map
+178-EG-A09,2bd3680f87e3e2507bf0eca40cbb3596,A 09-00.EG,572.3,380.6,box,true,Moss green honeycomb,official_map
+179-EG-A09,3fd3680f87e3e2507bf0eca40cbb359a,A 09-00.EG,577.5,411.4,box,true,Moss green honeycomb,official_map
+180-EG-A09,bfd3680f87e3e2507bf0eca40cbb359c,A 09-00.EG,601.2,411.4,box,true,Moss green honeycomb,official_map
+181-EG-A09,abd3680f87e3e2507bf0eca40cbb3598,A 09-00.EG,589.7,427.1,box,true,Moss green honeycomb,official_map
+182-EG-A09,33d3680f87e3e2507bf0eca40cbb359f,A 09-00.EG,565.8,427.1,box,true,Moss green honeycomb,official_map
+183-EG-A09,a7d3680f87e3e2507bf0eca40cbb3568,A 09-00.EG,621.5,500.8,box,true,Moss green honeycomb,official_map
+184-EG-A09,2bd3680f87e3e2507bf0eca40cbb356a,A 09-00.EG,621.5,524.5,box,true,Moss green honeycomb,official_map
+185-EG-A09,27d3680f87e3e2507bf0eca40cbb3566,A 09-00.EG,605.8,513,box,true,Moss green honeycomb,official_map
+186-EG-A09,abd3680f87e3e2507bf0eca40cbb356c,A 09-00.EG,605.8,489.1,box,true,Moss green honeycomb,official_map
+187-EG-A09,9fd3680f87e3e2507bf0eca40cbb355f,A 09-00.EG,571.9,499.3,box,true,Moss green honeycomb,official_map
+188-EG-A09,13d3680f87e3e2507bf0eca40cbb3562,A 09-00.EG,571.9,523,box,true,Moss green honeycomb,official_map
+189-EG-A09,1fd3680f87e3e2507bf0eca40cbb355d,A 09-00.EG,556.2,511.5,box,true,Moss green honeycomb,official_map
+190-EG-A09,93d3680f87e3e2507bf0eca40cbb3564,A 09-00.EG,556.2,487.6,box,true,Moss green honeycomb,official_map
+191-EG-A09,1bd3680f87e3e2507bf0eca40cbb353e,A 09-00.EG,522.3,499.3,box,true,Moss green honeycomb,official_map
+192-EG-A09,9bd3680f87e3e2507bf0eca40cbb3540,A 09-00.EG,522.3,523,box,true,Moss green honeycomb,official_map
+193-EG-A09,97d3680f87e3e2507bf0eca40cbb353c,A 09-00.EG,506.6,511.5,box,true,Moss green honeycomb,official_map
+194-EG-A09,1fd3680f87e3e2507bf0eca40cbb3542,A 09-00.EG,506.6,487.6,box,true,Moss green honeycomb,official_map
+195-EG-A09,5bd3680f87e3e2507bf0eca40cbb3529,A 09-00.EG,472.7,499.3,box,true,Moss green honeycomb,official_map
+196-EG-A09,93d3680f87e3e2507bf0eca40cbb3538,A 09-00.EG,472.7,523,box,true,Moss green honeycomb,official_map
+197-EG-A09,d7d3680f87e3e2507bf0eca40cbb3527,A 09-00.EG,457,511.5,box,true,Moss green honeycomb,official_map
+198-EG-A09,17d3680f87e3e2507bf0eca40cbb353a,A 09-00.EG,457,487.6,box,true,Moss green honeycomb,official_map
+199-EG-A09,83d3680f87e3e2507bf0eca40cbb3523,A 09-00.EG,421.6,499.6,box,true,Moss green honeycomb,official_map
+200-EG-A09,57d3680f87e3e2507bf0eca40cbb3525,A 09-00.EG,421.6,523.3,box,true,Moss green honeycomb,official_map
+201-EG-A09,d4e3a80f87e3e2507bf0eca40cbb353c,A 09-00.EG,612.2,560.8,table,true,Highback sofa,official_map
+202-EG-A09,d4e3a80f87e3e2507bf0eca40cbb3521,A 09-00.EG,564.5,560.8,table,true,Highback sofa,official_map
+203-EG-A09,90e3a80f87e3e2507bf0eca40cbb351d,A 09-00.EG,494.5,560.6,table,true,Highback sofa,official_map
+204-EG-A09,54e3a80f87e3e2507bf0eca40cbb351f,A 09-00.EG,446.4,560.6,table,true,Highback sofa,official_map
+205-EG-A09,d4e3a80f87e3e2507bf0eca40cbb3541,A 09-00.EG,317,578.2,nonbookable,false,Non-bookable,official_map
+206-EG-A09,a8e3a80f87e3e2507bf0eca40cbb3543,A 09-00.EG,317.2,603,nonbookable,false,Non-bookable,official_map

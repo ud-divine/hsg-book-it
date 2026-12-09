@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Book it</title>
+  <link rel="icon" href="book.png">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="map.css">
+  <link rel="stylesheet" href="calendar.css">
+  <link rel="stylesheet" href="timeline.css">
+  <script type="module" src="views.mjs"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="app-header">
+    <a class="wordmark" href="#seats"><span class="mark" aria-hidden="true"></span>Book it <span class="wordmark-place">A09 Library</span></a>
+    <nav class="tabs" aria-label="Main navigation">
+      <a href="#seats" data-route="seats" aria-current="page">Seats</a>
+      <a href="#schedule" data-route="schedule">Schedule</a>
+      <a href="#bookings" data-route="bookings">Bookings</a>
+    </nav>
+    <div class="header-end">
+      <span id="profile-name" class="header-profile"></span>
+      <a href="#settings" data-route="settings" class="icon-link" aria-label="Settings" title="Settings">
+        <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">
+          <path d="M8.6 2.5h2.8l.4 2 1.5.7 1.7-1.1 2 2-1.1 1.7.7 1.5 2 .4v2.8l-2 .4-.7 1.5 1.1 1.7-2 2-1.7-1.1-1.5.7-.4 2H8.6l-.4-2-1.5-.7-1.7 1.1-2-2 1.1-1.7-.7-1.5-2-.4V8.6l2-.4.7-1.5-1.1-1.7 2-2 1.7 1.1 1.5-.7z"/>
+          <circle cx="10" cy="10" r="2.6"/>
+        </svg>
+      </a>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1" aria-busy="true">
+    <p id="load-message" class="load-message" role="status">Opening your workspace…</p>
+
+    <!-- Seats: the floor plan is the page; time sits in one bar above it. -->
+    <section data-page="seats" class="page page-seats" hidden>
+      <h1 class="sr-only" tabindex="-1">Seats</h1>
+
+      <div class="time-bar">
+        <div id="day-strip" class="day-strip" role="group" aria-label="Day"></div>
+        <div class="window-picker">
+          <div id="window-choices" class="segmented" role="group" aria-label="Study window"></div>
+          <p id="no-window-note" class="caption" hidden></p>
+        </div>
+        <div class="portal-status" aria-live="polite">
+          <span id="portal-state" class="portal-state" data-state="idle"></span>
+          <button type="button" id="portal-action" class="button" hidden></button>
+          <button type="button" id="refresh-availability" class="icon-button" aria-label="Check Book it again" title="Check Book it again" hidden>
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M13.2 8a5.2 5.2 0 1 1-1.6-3.8"/><path d="M13.2 2.4v2.8h-2.8"/></svg>
+          </button>
+          <button type="button" id="open-portal" class="button-plain">Open Book it</button>
+        </div>
+      </div>
+
+      <div class="seats-body">
+        <section class="map-area map-shell" data-map-root data-map-mode="stacked" aria-label="A09 floor plan">
+          <div class="map-toolbar">
+            <div class="segmented" role="group" aria-label="Floor">
+              <button id="btn-stack" type="button" aria-pressed="true">Both floors</button>
+              <button id="btn-eg" type="button" aria-pressed="false">Ground · EG</button>
+              <button id="btn-og" type="button" aria-pressed="false">Upper · OG</button>
+            </div>
+            <div id="avail-filter-group" class="segmented" role="group" aria-label="Which desks" hidden>
+              <button id="filter-all-returned" type="button" aria-pressed="true">All free <span id="count-all" class="count"></span></button>
+              <button id="filter-matches-profile" type="button" aria-pressed="false">My preferences <span id="count-matches" class="count"></span></button>
+            </div>
+            <div class="segmented toolbar-end" role="group" aria-label="Display">
+              <button id="view-map" type="button" aria-pressed="true">Map</button>
+              <button id="view-list" type="button" aria-pressed="false">List</button>
+            </div>
+          </div>
+
+          <div id="map-panel" class="map-panel">
+            <div class="stage-wrap" id="stage-wrap" aria-label="Floor map">
+              <div class="stage" id="stage">
+                <span class="floor-label eg" aria-hidden="true"><span class="floor-code">EG</span>Ground floor</span>
+                <span class="floor-label og" aria-hidden="true"><span class="floor-code">OG</span>Upper floor</span>
+              </div>
+            </div>
+            <ul class="map-key" aria-label="Map key">
+              <li><span class="key-swatch" style="--swatch: var(--status-free)" aria-hidden="true"></span>Free at last check</li>
+              <li><span class="key-swatch" style="--swatch: var(--status-fav)" aria-hidden="true"></span>Favourite</li>
+              <li><span class="key-swatch" style="--swatch: var(--status-mine)" aria-hidden="true"></span>Your booking</li>
+              <li><span class="key-swatch" style="--swatch: var(--map-bookable)" aria-hidden="true"></span>Desk</li>
+              <li><span class="key-swatch" style="--swatch: var(--map-nonbookable)" aria-hidden="true"></span>Not bookable</li>
+            </ul>
+            <div id="zoom-group" class="zoom-group" role="group" aria-label="Zoom" hidden>
+              <button id="zoom-out" type="button" aria-label="Zoom out">−</button>
+              <button id="zoom-reset" type="button" aria-label="Reset zoom">100%</button>
+              <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
+            </div>
+            <p id="map-error" class="message" role="status" hidden></p>
+          </div>
+
+          <div id="list-panel" class="list-panel" hidden>
+            <div class="list-filters">
+              <select id="list-floor" aria-label="Floor">
+                <option value="all">Both floors</option>
+                <option value="eg">Ground · EG</option>
+                <option value="og">Upper · OG</option>
+              </select>
+              <select id="list-filter" aria-label="Desks">
+                <option value="all">All desks</option>
+                <option value="favourites">Favourites</option>
+                <option value="booked">Your bookings</option>
+                <option value="bookable">Bookable</option>
+              </select>
+              <input id="list-search" type="search" placeholder="Search desk or furniture" aria-label="Search desk or furniture" spellcheck="false" autocomplete="off">
+            </div>
+            <p id="list-summary" class="caption list-summary" role="status"></p>
+            <div id="desk-list" class="desk-list" role="listbox" aria-label="A09 desks"></div>
+          </div>
+        </section>
+
+        <aside class="inspector" aria-label="Desk details">
+          <!-- Nothing selected: next booking and the suggested desk for the chosen window. -->
+          <div id="inspector-empty" class="inspector-view">
+            <section class="panel-section" aria-labelledby="next-heading">
+              <h2 id="next-heading" class="section-title">Next booking</h2>
+              <p id="next-booking" class="next-booking"></p>
+              <button type="button" id="locate-next-booking" class="button" hidden>Show on map</button>
+            </section>
+            <section id="suggestion" class="panel-section" aria-labelledby="suggestion-heading">
+              <h2 id="suggestion-heading" class="section-title">Suggested desk</h2>
+              <div id="suggestion-body" class="suggestion-body"></div>
+              <label class="check"><input type="checkbox" id="exact-only"> Exact time only</label>
+            </section>
+            <p class="caption inspector-hint">Select a desk on the map to see its day.</p>
+            <section id="unmapped-card" class="panel-section" aria-labelledby="unmapped-heading" hidden>
+              <h2 id="unmapped-heading" class="section-title">Desks without a map position</h2>
+              <ul id="unmapped-list" class="row-list"></ul>
+            </section>
+          </div>
+
+          <!-- A desk is selected. -->
+          <div id="seat-meta" class="inspector-view" hidden>
+            <div class="seat-head">
+              <div>
+                <p class="seat-id" id="seat-id" tabindex="-1"></p>
+                <p class="caption" id="seat-floor"></p>
+              </div>
+              <button type="button" id="seat-close" class="icon-button" aria-label="Close desk details" title="Close">
+                <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>
+              </button>
+            </div>
+            <p id="seat-status" class="seat-status" data-state="none"></p>
+            <p id="seat-broad-notice" class="caption" hidden></p>
+            <div class="seat-actions">
+              <button type="button" id="toggle-favourite" class="button" aria-pressed="false">
+                <svg class="star" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"/></svg>
+                <span>Favourite</span>
+              </button>
+              <button type="button" id="use-desk" class="button" hidden>Use for this window</button>
+              <button type="button" id="open-portal-seat" class="button-plain">Open Book it</button>
+            </div>
+            <div class="fav-order-btns" id="fav-order-btns" hidden>
+              <span class="caption" id="fav-rank"></span>
+              <button type="button" id="move-fav-up" class="button-small" aria-label="Move favourite up">Move up</button>
+              <button type="button" id="move-fav-down" class="button-small" aria-label="Move favourite down">Move down</button>
+            </div>
+            <p id="fav-message" class="message" role="status"></p>
+
+            <section class="panel-section day-section" aria-labelledby="timeline-date">
+              <div class="section-head">
+                <h2 id="timeline-date" class="section-title"></h2>
+                <span id="timeline-progress" class="caption"></span>
+              </div>
+              <div id="day-timeline" class="day-timeline"></div>
+              <p class="caption">Book it lists free desks only. “Not listed” can mean booked by someone else, blocked or closed.</p>
+            </section>
+
+            <section id="seat-booking-summary" class="panel-section" aria-labelledby="seat-bookings-heading" hidden>
+              <h2 id="seat-bookings-heading" class="section-title">Your bookings at this desk</h2>
+              <ul id="seat-booking-list" class="row-list"></ul>
+            </section>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section data-page="schedule" class="page page-doc" hidden>
+      <div class="page-head">
+        <h1 tabindex="-1">Schedule</h1>
+        <div class="week-nav">
+          <button type="button" id="week-today" class="button">Today</button>
+          <button type="button" id="week-prev" class="icon-button" aria-label="Previous week" title="Previous week">
+            <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3L5 8l5 5"/></svg>
+          </button>
+          <button type="button" id="week-next" class="icon-button" aria-label="Next week" title="Next week">
+            <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3l5 5-5 5"/></svg>
+          </button>
+          <h2 id="week-label" class="week-label" aria-live="polite"></h2>
+        </div>
+        <button type="button" id="new-window" class="button-primary">New study window</button>
+      </div>
+      <div class="page-sub">
+        <p class="caption page-caption">Drag on a day to add a study window. Times are in Zurich, in 15-minute steps.</p>
+        <p id="schedule-message" class="message" role="status"></p>
+      </div>
+      <div id="week-calendar" class="week-calendar-host"></div>
+    </section>
+
+    <section data-page="bookings" class="page page-doc" hidden>
+      <div class="page-head"><h1 tabindex="-1">Bookings</h1></div>
+      <p class="caption page-caption">Bookings you recorded here. Not synced with HSG.</p>
+      <div class="columns">
+        <section class="panel" aria-labelledby="journal-heading">
+          <h2 id="journal-heading" class="panel-title">Recorded bookings</h2>
+          <p id="no-bookings" class="empty">No bookings recorded for this profile.</p>
+          <ul id="booking-list" class="row-list booking-list"></ul>
+        </section>
+        <form id="booking-form" class="panel form" aria-labelledby="record-heading">
+          <h2 id="record-heading" class="panel-title">Record a booking</h2>
+          <p class="caption">Only add a desk you already booked on the official site.</p>
+          <label>Desk<input name="seat" placeholder="006-EG-A09" required maxlength="32" spellcheck="false" autocomplete="off"></label>
+          <label>Date<input name="date" type="date" required></label>
+          <div class="field-pair">
+            <label>From<input name="start" type="time" step="900" required></label>
+            <label>To<input name="end" type="time" step="900" required></label>
+          </div>
+          <div class="form-actions"><button class="button-primary">Record booking</button></div>
+          <p id="booking-message" class="message" role="status"></p>
+        </form>
+      </div>
+    </section>
+
+    <section data-page="settings" class="page page-doc" hidden>
+      <div class="page-head"><h1 tabindex="-1">Settings</h1></div>
+      <div class="columns">
+        <div class="stack">
+          <section class="panel" aria-labelledby="profiles-heading">
+            <h2 id="profiles-heading" class="panel-title">Profile</h2>
+            <div class="form">
+              <label>Active profile<select id="profile-picker"></select></label>
+              <form id="profile-form" class="field-row">
+                <label>New profile<input name="name" maxlength="80" autocomplete="off" required></label>
+                <button class="button">Add</button>
+              </form>
+              <p id="profile-message" class="message" role="status"></p>
+            </div>
+          </section>
+          <form id="preferences-form" class="panel form" aria-labelledby="preferences-heading">
+            <h2 id="preferences-heading" class="panel-title">Seat preferences</h2>
+            <label>Profile name<input name="name" maxlength="80" autocomplete="off" required></label>
+            <div class="fav-order-section">
+              <h3 class="field-title">Favourites, in order</h3>
+              <p id="fav-order-empty" class="caption" hidden>No favourites yet. Select a desk on the map and choose Favourite.</p>
+              <ol id="fav-order-list" class="fav-order-list"></ol>
+            </div>
+            <label>Full preference list
+              <textarea name="seats" rows="4" spellcheck="false" aria-describedby="seats-help"></textarea>
+            </label>
+            <p id="seats-help" class="caption">One per line, most preferred first. Full desk IDs (these are your favourites above), ranges like 010-EG-A09 to 020-EG-A09, or furniture types.</p>
+            <label>Excluded furniture types<textarea name="excludedTypes" rows="2"></textarea></label>
+            <label>Minimum stay (minutes)<input class="short" name="minMinutes" type="number" min="15" max="480" autocomplete="off" required></label>
+            <label class="check"><input type="checkbox" name="fallback"> Suggest other free desks when no favourite is free</label>
+            <div class="form-actions"><button class="button-primary">Save preferences</button></div>
+            <p id="preferences-message" class="message" role="status"></p>
+          </form>
+        </div>
+        <section class="panel form" aria-labelledby="import-heading">
+          <h2 id="import-heading" class="panel-title">Import from the old assistant</h2>
+          <p id="import-availability" class="caption">Choose a copy of the old <code>assistant.json</code>. The original file is not changed. Import works once, into an empty workspace.</p>
+          <div class="form" id="import-controls">
+            <label>Legacy file<input id="legacy-file" type="file" accept=".json,application/json"></label>
+            <p id="import-summary" class="message" role="status"></p>
+            <button type="button" id="commit-import" class="button" hidden>Import data</button>
+          </div>
+          <p id="import-result" class="message" role="status"></p>
+        </section>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
