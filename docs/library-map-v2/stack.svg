@@ -1,5 +1,5 @@
 <svg id="v2-stack" xmlns="http://www.w3.org/2000/svg" viewBox="-591.9 -446.1 1069.8 770.9" role="img" aria-label="3D view of library A09, ground and upper floor">
-<style>.seat{--seat-top:#FFFFFF;--seat-a:#E8E8ED;--seat-b:#D6D6DC;--seat-edge:#C7C7CC}
+<style>.seat{--seat-top:#8E8E93;--seat-a:#7A7A7E;--seat-b:#66666A;--seat-edge:#616164}
 .seat .top{fill:var(--seat-top);stroke:var(--seat-edge);stroke-width:.5;stroke-linejoin:round}
 .seat .side-a{fill:var(--seat-a)}
 .seat .side-b{fill:var(--seat-b)}

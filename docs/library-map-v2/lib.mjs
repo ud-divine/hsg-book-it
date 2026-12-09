@@ -55,9 +55,9 @@ export const T = {
   doorPanel: '#5F7E96',
   bronze: ['#7C6B58', '#6A5A49', '#58493A'],
   shadow: 'rgba(29, 29, 31, 0.10)',
-  // seats: plain = white desk; status fills; non-bookable = hatched grey
+  // seats: plain = bookable desk in Apple systemGray; status fills; non-bookable = hatched light grey
   seat: {
-    plain: '#FFFFFF',
+    plain: '#8E8E93',      // Apple systemGray (owner, 9 Dec: stand out from the white slab, 3.26:1; hue stays for status)
     nonbookable: '#E5E5EA',
     hatch: '#B9B9C0',
     booked: '#0A6CFF',     // my recorded booking (wins over everything)
@@ -93,7 +93,7 @@ export function seatCss() {
   const s = T.seat;
   const status = (key, hex) => `.seat[data-status="${key}"]{--seat-top:${hex};--seat-a:${shade(hex, 0.14)};--seat-b:${shade(hex, 0.28)};--seat-edge:${shade(hex, 0.32)}}`;
   return [
-    `.seat{--seat-top:${s.plain};--seat-a:${T.slab[1]};--seat-b:${T.slab[2]};--seat-edge:${T.edge}}`,
+    `.seat{--seat-top:${s.plain};--seat-a:${shade(s.plain, 0.14)};--seat-b:${shade(s.plain, 0.28)};--seat-edge:${shade(s.plain, 0.32)}}`,
     '.seat .top{fill:var(--seat-top);stroke:var(--seat-edge);stroke-width:.5;stroke-linejoin:round}',
     '.seat .side-a{fill:var(--seat-a)}',
     '.seat .side-b{fill:var(--seat-b)}',

@@ -26,7 +26,7 @@ All builders read `docs/library-map/a09-geometry.json` through `lib.mjs` and nev
 
 ## Design decisions (Tiago, 9 December 2026)
 
-- Architect's white model. Colour only for seat status, in priority order: my booking (blue `#0A6CFF`) > favourite and available (deep green `#146C33`) > available (green `#2DC26B`) > favourite (golden yellow `#F5B800`) > bookable (white); not bookable is hatched grey. All status pairs stay at least ΔE 25 apart in normal, protan, deutan and tritan vision. No badges. UI chrome stays neutral.
+- Architect's white model. Colour only for seat status, in priority order: my booking (blue `#0A6CFF`) > favourite and available (deep green `#146C33`) > available (green `#2DC26B`) > favourite (golden yellow `#F5B800`) > bookable (Apple systemGray `#8E8E93`, 3.26:1 on the white slab so desks read as objects; owner, 9 Dec 2026); not bookable is hatched light grey. All status pairs, bookable grey included, stay at least ΔE 25 apart in normal, protan, deutan and tritan vision. No badges. UI chrome stays neutral.
 - Stairs are square U shapes with sharp corners: two flights, a landing across the closed end, entry and exit at the open end. The 3D view always connects them between floors. Flat plans use architect's stair symbols: EG shows a break line at head height with the part above dashed and see-through (the spots under the stairs show beneath it), OG shows the stair opening with the arriving flight.
 - All doors are sliding doors: two panels parting from the centre on a track.
 - Real details: round concrete columns, glass gallery railing, central statue, glass pyramid on the roof above the atrium, the OG east room block (office, lift, emergency stair).
